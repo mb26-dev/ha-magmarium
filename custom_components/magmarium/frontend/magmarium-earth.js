@@ -107,6 +107,17 @@ export async function loadEarth(hass) {
   return { w, h, day, night };
 }
 
+/** a transparent overlay image (sulfur dioxide map), decoded at its own size */
+export async function loadOverlay(hass, url, w = 2048, h = 1024) {
+  const resp = await hass.fetchWithAuth(url);
+  if (!resp.ok) {
+    const err = new Error(`HTTP ${resp.status}`);
+    err.status = resp.status;
+    throw err;
+  }
+  return { w, h, data: await decode(await resp.blob(), w, h) };
+}
+
 /** decode an already available image source (used by the preview page) */
 export async function earthFromBlobs(dayBlob, nightBlob) {
   const [w, h] = textureSize();
@@ -121,7 +132,7 @@ export async function earthFromBlobs(dayBlob, nightBlob) {
  * daylight: light the whole visible side evenly instead of the real day and night.
  * Pixels outside the disk stay transparent.
  */
-export function renderEarth(canvas, earth, G, sunE, width, height, R, daylight = false) {
+export function renderEarth(canvas, earth, G, sunE, width, height, R, daylight = false, overlay = null) {
   if (canvas.width !== width || canvas.height !== height) {
     canvas.width = width;
     canvas.height = height;
@@ -139,6 +150,11 @@ export function renderEarth(canvas, earth, G, sunE, width, height, R, daylight =
   const h = has ? earth.h : 0;
   const day = has ? earth.day : null;
   const night = has ? earth.night : null;
+  // optional overlay laid over the surface (equirectangular, with alpha), e.g. the SO2 map
+  const ov = overlay && overlay.data ? overlay.data : null;
+  const ow = ov ? overlay.w : 0;
+  const oh = ov ? overlay.h : 0;
+  const oStrength = overlay && overlay.strength != null ? overlay.strength : 0.85;
   // texels larger than screen pixels: bilinear filtering avoids blocky coasts
   const bilinear = has && R * 2 * Math.PI > w * 1.15;
   // rows and columns that can contain the disk at all
@@ -216,6 +232,39 @@ export function renderEarth(canvas, earth, G, sunE, width, height, R, daylight =
         B0 = 110;
       }
       let Rc = R0 * k, Gc = G0 * k, Bc = B0 * k;
+      if (ov) {
+        const lat = Math.asin(n2 > 1 ? 1 : n2 < -1 ? -1 : n2);
+        const lon = Math.atan2(n1, n0);
+        // bilinear: the satellite pixels are coarse, this keeps the clouds soft when zoomed in
+        const fu2 = (lon * inv2pi + 0.5) * ow - 0.5;
+        const fv2 = (0.5 - lat * invPi) * oh - 0.5;
+        let u0 = Math.floor(fu2);
+        let v0 = Math.floor(fv2);
+        const du = fu2 - u0;
+        const dv = fv2 - v0;
+        let u1 = u0 + 1;
+        let v1 = v0 + 1;
+        if (u0 < 0) u0 += ow;
+        if (u1 >= ow) u1 -= ow;
+        if (v0 < 0) v0 = 0;
+        if (v1 >= oh) v1 = oh - 1;
+        const a0 = (v0 * ow + u0) * 4, a1 = (v0 * ow + u1) * 4, a2 = (v1 * ow + u0) * 4, a3 = (v1 * ow + u1) * 4;
+        const w0 = (1 - du) * (1 - dv) * ov[a0 + 3], w1 = du * (1 - dv) * ov[a1 + 3];
+        const w2 = (1 - du) * dv * ov[a2 + 3], w3 = du * dv * ov[a3 + 3];
+        const ws = w0 + w1 + w2 + w3;
+        if (ws > 0) {
+          const oa = (ws / 255) * oStrength;
+          // colour weighted by alpha, so transparent neighbours do not darken the edge
+          const orr = (ov[a0] * w0 + ov[a1] * w1 + ov[a2] * w2 + ov[a3] * w3) / ws;
+          const og = (ov[a0 + 1] * w0 + ov[a1 + 1] * w1 + ov[a2 + 1] * w2 + ov[a3 + 1] * w3) / ws;
+          const ob = (ov[a0 + 2] * w0 + ov[a1 + 2] * w1 + ov[a2 + 2] * w2 + ov[a3 + 2] * w3) / ws;
+          // the overlay keeps its own colours at night as well, slightly dimmed
+          const ol = 0.55 + 0.45 * Math.max(dayF, 0.4);
+          Rc = Rc * (1 - oa) + orr * ol * oa;
+          Gc = Gc * (1 - oa) + og * ol * oa;
+          Bc = Bc * (1 - oa) + ob * ol * oa;
+        }
+      }
       const nf = (1 - dayF) * 1.25;
       if (night) {
         Rc += Rn * nf;

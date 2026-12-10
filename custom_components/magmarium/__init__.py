@@ -39,7 +39,7 @@ from .data import MagmariumData
 
 _LOGGER = logging.getLogger(__name__)
 
-PLATFORMS = [Platform.SENSOR, Platform.BINARY_SENSOR]
+PLATFORMS = [Platform.SENSOR, Platform.BINARY_SENSOR, Platform.EVENT]
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
@@ -59,7 +59,8 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 
 
 async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    """Version 2 adds the official alert levels, ash SIGMETs and earthquakes as sources."""
+    """Each version switches on the sources that came with it (2: official levels, SIGMETs, quakes;
+    3: tsunami; 4: Italy; 5: sulfur dioxide map)."""
     if entry.version == 1:
         new_sources = ["official", "sigmet", "quakes"]
         data = {**entry.data}
@@ -85,6 +86,14 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                 store[CONF_SOURCES] = list(dict.fromkeys([*store[CONF_SOURCES], "italy"]))
         hass.config_entries.async_update_entry(entry, data=data, options=options, version=4)
         _LOGGER.info("Magmarium settings migrated to version 4: Italian sources switched on")
+    if entry.version == 4:
+        data = {**entry.data}
+        options = {**entry.options}
+        for store in (data, options):
+            if CONF_SOURCES in store:
+                store[CONF_SOURCES] = list(dict.fromkeys([*store[CONF_SOURCES], "so2"]))
+        hass.config_entries.async_update_entry(entry, data=data, options=options, version=5)
+        _LOGGER.info("Magmarium settings migrated to version 5: sulfur dioxide map switched on")
     return True
 
 

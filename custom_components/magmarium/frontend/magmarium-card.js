@@ -3,12 +3,12 @@
  * https://github.com/mb26-dev/ha-magmarium
  */
 
-import { DEG, ecef, viewFrame, sunDirection, loadEarth, renderEarth } from "./magmarium-earth.js";
+import { DEG, ecef, viewFrame, sunDirection, loadEarth, loadOverlay, renderEarth } from "./magmarium-earth.js";
 import { LEVEL_COLORS, rgba, drawVolcano, drawPulse, AshPlume, Ejecta } from "./magmarium-art.js";
 import { defineMapCards } from "./magmarium-maps.js";
 import { ecoMode, setEco, reportSlow, onEcoChange, storedEco, perf } from "./magmarium-perf.js";
 
-const VERSION = "0.2.2";
+const VERSION = "0.2.3b1";
 const LEVEL_NAMES = { 0: "Unknown", 1: "Normal", 2: "Advisory", 3: "Watch", 4: "Warning" };
 const FILTERS = [
   ["all", "All"],
@@ -93,6 +93,8 @@ const OFFICIAL_NAMES = {
   jma: "Japan Meteorological Agency",
   dpc: "Italian Civil Protection",
   ingv: "INGV Etna Observatory",
+  geonet: "GeoNet (GNS Science)",
+  phivolcs: "PHIVOLCS",
 };
 /** every official statement of a volcano (Italy has two: Civil Protection and the INGV VONA) */
 const officialsOf = (v) => (v.officials && v.officials.length ? v.officials : v.official ? [v.official] : []);
@@ -116,6 +118,7 @@ const ICONS = {
   play: "M8 5v14l11-7z",
   leaf: "M17 8C8 10 5.9 16.17 3.82 21.34L5.71 22l.95-2.3c.48.17.98.3 1.34.3C19 20 22 3 22 3c-1 2-8 2.25-13 3.25S2 11.5 2 13.5s1.75 3.75 1.75 3.75C7 8 17 8 17 8z",
   pause: "M6 19h4V5H6v14zm8-14v14h4V5h-4z",
+  so2: "M12 9a3.2 3.2 0 1 1 0 6.4A3.2 3.2 0 0 1 12 9zM5 3.6a2.2 2.2 0 1 1 0 4.4 2.2 2.2 0 0 1 0-4.4zm14 0a2.2 2.2 0 1 1 0 4.4 2.2 2.2 0 0 1 0-4.4zM6.3 7.6l1.1-1.1 3.4 3.1-1.1 1.1zm11.4 0-1.1-1.1-3.4 3.1 1.1 1.1zM4 19.5c0-1.5 1.2-2.7 2.7-2.7.3-1.6 1.7-2.8 3.4-2.8 1.3 0 2.4.7 3 1.7.3-.1.6-.1.9-.1 1.6 0 3 1.2 3.2 2.8h.1c1.2 0 2.2 1 2.2 2.2 0 .1 0 .2 0 .3H4.1c-.1-.4-.1-.9-.1-1.4z",
   close: "M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z",
 };
 
@@ -344,6 +347,7 @@ class MagmariumCard extends HTMLElement {
       replay: true,
       cams: true,
       labels: true,
+      so2: false,
       performance: "auto",
       ...(config || {}),
     };
@@ -402,6 +406,7 @@ class MagmariumCard extends HTMLElement {
             <button class="light" title="Daylight or real day and night">${svg(ICONS.sun)}</button>
             <button class="rot" title="Rotate">${svg(ICONS.rotate)}</button>
             <button class="eco" title="Eco mode for wall tablets">${svg(ICONS.leaf)}</button>
+            <button class="so2" title="Sulfur dioxide (SO2) from satellite">${svg(ICONS.so2)}</button>
             <button class="hist" title="Replay the last 90 days">${svg(ICONS.history)}</button>
             <button class="full" title="Fullscreen">${svg(ICONS.full)}</button>
           </div>
@@ -473,6 +478,22 @@ class MagmariumCard extends HTMLElement {
     this._ecoBtn = $(".eco");
     this._showEco();
     this._ecoBtn.addEventListener("click", () => setEco(!this._eco));
+    this._so2On = this._storedSo2();
+    this._so2 = null;
+    this._so2Date = null;
+    this._so2Btn = $(".so2");
+    this._showSo2();
+    this._so2Btn.addEventListener("click", () => {
+      this._so2On = !this._so2On;
+      try {
+        localStorage.setItem("magmarium-so2", this._so2On ? "1" : "0");
+      } catch (e) {
+        /* storage not available: the choice lasts for this view */
+      }
+      this._showSo2();
+      this._loadSo2();
+      this._earthDirty = true;
+    });
     this._ecoOff = onEcoChange(() => this._applyEco());
     this._rotBtn = $(".rot");
     this._rotBtn.classList.toggle("on", this._rotate);
@@ -760,6 +781,22 @@ class MagmariumCard extends HTMLElement {
     this._sigmets = (data.sigmets || [])
       .filter((a) => Array.isArray(a.poly) && a.poly.length >= 3)
       .map((a) => ({ ...a, pts: a.poly.map(([la, lo]) => ecef(la, lo)), fpts: Array.isArray(a.forecast_poly) && a.forecast_poly.length >= 3 ? a.forecast_poly.map(([la, lo]) => ecef(la, lo)) : null, c: ecef(a.poly.reduce((t, q) => t + q[0], 0) / a.poly.length, a.poly.reduce((t, q) => t + q[1], 0) / a.poly.length) }));
+    // Volcanic Ash Advisories: observed cloud and forecast positions after 6, 12 and 18 hours
+    const layerOf = (l) => ({
+      ...l,
+      pts: l.poly.map(([la, lo]) => ecef(la, lo)),
+      c: ecef(l.poly.reduce((t, q) => t + q[0], 0) / l.poly.length, l.poly.reduce((t, q) => t + q[1], 0) / l.poly.length),
+    });
+    const okLayer = (l) => l && Array.isArray(l.poly) && l.poly.length >= 3;
+    this._vaac = (data.vaac || []).map((a) => ({
+      ...a,
+      stages: [
+        { hours: 0, time: a.obs_time, layers: (a.obs || []).filter(okLayer).map(layerOf) },
+        ...(a.forecast || []).map((f) => ({ hours: f.hours, time: f.time, layers: (f.layers || []).filter(okLayer).map(layerOf) })),
+      ].filter((s) => s.layers.length),
+    })).filter((a) => a.stages.length);
+    this._showSo2();
+    this._loadSo2();
     this._tsunami = (data.tsunami || [])
       .filter((e) => Number.isFinite(e.lat) && Number.isFinite(e.lon))
       .map((e) => ({ ...e, name: e.region || "Tsunami", p: ecef(e.lat, e.lon), ms: new Date(e.time).getTime() }));
@@ -924,7 +961,7 @@ class MagmariumCard extends HTMLElement {
     const bad = Object.entries(src).filter(([k, s]) => s.enabled && s.error && k !== "catalog");
     const updated = this._data?.updated ? rel(new Date(this._data.updated * 1000).toISOString()) : "";
     if (bad.length) {
-      const FEED_NAMES = { wind: "Wind data", usgs: "USGS", imo: "IMO", jma: "JMA", dpc: "Protezione Civile", ingv_vona: "INGV VONA", ingv_quakes: "INGV earthquakes", ingv_cams: "INGV cameras", sigmet: "SIGMETs", quakes: "Earthquakes", wiki: "Wikipedia", cams: "Cameras", tsunami: "Tsunami", thermal: "NASA FIRMS", fires: "Wildfires" };
+      const FEED_NAMES = { wind: "Wind data", usgs: "USGS", imo: "IMO", jma: "JMA", dpc: "Protezione Civile", ingv_vona: "INGV VONA", ingv_quakes: "INGV earthquakes", ingv_cams: "INGV cameras", geonet: "GeoNet", phivolcs: "PHIVOLCS", vaac: "VAAC", so2: "NASA SO2", sigmet: "SIGMETs", quakes: "Earthquakes", wiki: "Wikipedia", cams: "Cameras", tsunami: "Tsunami", thermal: "NASA FIRMS", fires: "Wildfires" };
       const names = bad.map(([k]) => (k.startsWith("magma") ? "MAGMA" : FEED_NAMES[k] || "Weekly report"));
       this._legendSt.textContent = `${[...new Set(names)].join(", ")} not reachable · last data shown`;
       this._legendSt.classList.add("bad");
@@ -1162,6 +1199,7 @@ class MagmariumCard extends HTMLElement {
     // official ash areas are large: a tap anywhere inside opens them
     for (const h of this._hits || []) {
       if (h.kind === "sigmet" && pointInPoly(x, y, h.pts)) list.push(h);
+      if (h.kind === "vaac" && h.polys.some((p) => pointInPoly(x, y, p))) list.push(h);
     }
     return list;
   }
@@ -1197,6 +1235,10 @@ class MagmariumCard extends HTMLElement {
     }
     if (sel.kind === "fire") {
       this._renderFireInfo(v, dist);
+      return;
+    }
+    if (sel.kind === "vaac") {
+      this._renderVaacInfo(v, dist);
       return;
     }
     const parts = [];
@@ -1368,6 +1410,31 @@ class MagmariumCard extends HTMLElement {
     lines.push(`<div class="muted" style="margin-top:8px">Official bulletin of ${esc((e.sources || []).join(", "))}. The rings only mark the event, they are not a forecast of the wave. Always follow your local authorities.</div>`);
     if (e.url) lines.push(`<div class="links"><a href="${esc(safeUrl(e.url))}" target="_blank" rel="noopener">Official bulletin</a></div>`);
     this._infoShell(tsunamiTitle(e), e.region || "", lines.join(""));
+  }
+
+  _renderVaacInfo(a, dist) {
+    const lines = [];
+    const obs = a.stages.find((s) => s.hours === 0);
+    const range = (ls) => {
+      const base = Math.min(...ls.map((l) => l.base_m));
+      const top = Math.max(...ls.map((l) => l.top_m));
+      return base > 0 ? `${fmtInt(base)} to ${fmtInt(top)} m` : `up to ${fmtInt(top)} m`;
+    };
+    if (obs) {
+      const move = a.toward_deg != null ? ` · moving ${compass(a.toward_deg)}${a.speed_kt ? ` at ${Math.round(a.speed_kt * 1.852)} km/h` : ""}` : "";
+      lines.push(`<div class="line"><span class="ic">🌋</span><span class="tx">Ash cloud observed ${esc(rel(obs.time))} · ${range(obs.layers)}${move}<div class="muted">${esc(utc(obs.time))}</div></span></div>`);
+    }
+    for (const st of a.stages.filter((s) => s.hours > 0)) {
+      lines.push(`<div class="line"><span class="ic">🕒</span><span class="tx">Forecast +${st.hours} h · ${range(st.layers)}<div class="muted">${esc(utc(st.time))}</div></span></div>`);
+    }
+    if (a.stages.every((s) => s.hours === 0)) lines.push(`<div class="muted">No ash expected in the forecast.</div>`);
+    if (Number.isFinite(dist)) lines.push(`<div class="line"><span class="ic">📍</span><span class="tx">Volcano ${fmtInt(Math.round(dist))} km from home</span></div>`);
+    if (a.details) lines.push(`<div class="notice"><div class="muted">Eruption details</div>${esc(a.details)}</div>`);
+    lines.push(`<div class="muted" style="margin-top:8px">Volcanic Ash Advisory${a.vaac ? ` of VAAC ${esc(a.vaac)}` : ""}, issued ${esc(rel(a.issued))}. The faint dotted areas show the forecast position after 6, 12 and 18 hours.</div>`);
+    const links = [];
+    if (a.url) links.push(`<a href="${esc(safeUrl(a.url))}" target="_blank" rel="noopener">Advisory text</a>`);
+    if (links.length) lines.push(`<div class="links">${links.join("")}</div>`);
+    this._infoShell(`Ash advisory${a.volcano ? `: ${a.volcano}` : ""}`, "Volcanic Ash Advisory Centre", lines.join(""));
   }
 
   _renderSigmetInfo(a) {
@@ -1634,6 +1701,46 @@ class MagmariumCard extends HTMLElement {
     return this._config.daylight !== false;
   }
 
+  /** SO2 layer: the last choice in this browser, otherwise the card option */
+  _storedSo2() {
+    try {
+      const v = localStorage.getItem("magmarium-so2");
+      if (v === "1" || v === "0") return v === "1";
+    } catch (e) {
+      /* storage not available */
+    }
+    return this._config.so2 === true;
+  }
+
+  _showSo2() {
+    if (!this._so2Btn) return;
+    const info = this._data && this._data.so2;
+    this._so2Btn.style.display = info ? "" : "none";
+    this._so2Btn.classList.toggle("on", !!this._so2On);
+    const day = info && info.date ? ` of ${info.date}` : "";
+    this._so2Btn.title = this._so2On
+      ? `Sulfur dioxide map${day} (NASA, OMPS on NOAA-20) shown. Tap to hide`
+      : `Show the sulfur dioxide map${day} (NASA satellite): volcanic SO2 clouds, yellow to red`;
+  }
+
+  /** the daily NASA sulfur dioxide map, loaded once per day and only while the layer is on */
+  async _loadSo2() {
+    const info = this._data && this._data.so2;
+    if (!this._so2On || !info || !info.date || !this._hass) return;
+    if (this._so2 && this._so2Date === info.date) return;
+    if (this._so2Loading) return;
+    this._so2Loading = true;
+    try {
+      this._so2 = await loadOverlay(this._hass, `/api/magmarium/earth/so2?d=${encodeURIComponent(info.date)}`);
+      this._so2Date = info.date;
+      this._earthDirty = true;
+    } catch (e) {
+      this._so2 = null;
+    } finally {
+      this._so2Loading = false;
+    }
+  }
+
   _showLight() {
     if (!this._lightBtn) return;
     this._lightBtn.innerHTML = svg(this._daylight ? ICONS.sun : ICONS.night);
@@ -1654,7 +1761,8 @@ class MagmariumCard extends HTMLElement {
     const W = Math.max(1, Math.round(this._w * scale));
     const H = Math.max(1, Math.round(this._h * scale));
     const R = this._R() * (W / this._w);
-    renderEarth(this._cEarth, this._earth, this._frame(), this._sun || sunDirection(Date.now()), W, H, R, this._daylight);
+    const overlay = this._so2On && this._so2 && this._data && this._data.so2 ? this._so2 : null;
+    renderEarth(this._cEarth, this._earth, this._frame(), this._sun || sunDirection(Date.now()), W, H, R, this._daylight, overlay);
   }
 
   _drawTrack(ctx, w, G, R, strong, t) {
@@ -1814,6 +1922,54 @@ class MagmariumCard extends HTMLElement {
         }
         ctx.restore();
         hits.push({ kind: "sigmet", v: a, pts, x: c.x, y: c.y, r: 0 });
+      }
+    }
+
+    // Volcanic Ash Advisories (VAAC): the observed cloud in amber, the forecast positions
+    // after 6, 12 and 18 hours fainter and dotted, each labelled with its hour
+    if (!rp && this._config.ash_areas !== false && this._filter !== "elevated") {
+      for (const a of this._vaac || []) {
+        const sel = this._selected && this._selected.kind === "vaac" && this._selected.v === a;
+        const allPts = [];
+        for (const st of a.stages) {
+          const fc = st.hours > 0;
+          const fade = fc ? 1 - st.hours / 30 : 1;
+          for (const l of st.layers) {
+            const pts = l.pts.map((q) => this._project(q, G, R));
+            if (pts.every((q) => q.z <= 0.02)) continue;
+            allPts.push(pts);
+            ctx.save();
+            ctx.beginPath();
+            pts.forEach((q, i) => (i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)));
+            ctx.closePath();
+            ctx.fillStyle = fc
+              ? `rgba(215,160,100,${(sel ? 0.26 : 0.16) * fade})`
+              : `rgba(225,150,80,${(sel ? 0.48 : 0.34) + 0.06 * Math.sin(t * 1.4)})`;
+            ctx.fill();
+            ctx.setLineDash(fc ? [2, 4] : [6, 3]);
+            if (!fc) ctx.lineDashOffset = -t * 6;
+            ctx.strokeStyle = sel ? "rgba(255,205,135,1)" : `rgba(250,205,150,${fc ? 0.8 * fade : 0.95})`;
+            ctx.lineWidth = sel ? 2.4 : fc ? 1.4 : 1.9;
+            ctx.stroke();
+            ctx.setLineDash([]);
+            const c = this._project(l.c, G, R);
+            if (c.z > 0.05 && zoom >= 2.2) {
+              ctx.font = "600 9.5px system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif";
+              ctx.textAlign = "center";
+              ctx.textBaseline = "middle";
+              ctx.fillStyle = `rgba(250,230,205,${fc ? 0.75 * fade + 0.15 : 0.9})`;
+              ctx.fillText(fc ? `+${st.hours} h` : `VA ${a.volcano || ""}${l.top_m != null ? ` · ${fmtInt(Math.round(l.top_m / 100) / 10)} km` : ""}`, c.x, c.y);
+              ctx.textAlign = "start";
+            }
+            ctx.restore();
+          }
+        }
+        if (allPts.length) {
+          const first = allPts[0];
+          const cx = first.reduce((s, q) => s + q.x, 0) / first.length;
+          const cy = first.reduce((s, q) => s + q.y, 0) / first.length;
+          hits.push({ kind: "vaac", v: a, polys: allPts, x: cx, y: cy, r: 0 });
+        }
       }
     }
 
@@ -2222,6 +2378,7 @@ const EDITOR_SCHEMA = [
       { name: "fires", selector: { boolean: {} } },
       { name: "replay", selector: { boolean: {} } },
       { name: "cams", selector: { boolean: {} } },
+      { name: "so2", selector: { boolean: {} } },
     ],
   },
 ];
@@ -2238,13 +2395,14 @@ const EDITOR_LABELS = {
   daylight: "Daylight (whole globe lit)",
   weekly_ash: "Ash from the weekly report",
   wind_tracks: "Ash drift tracks (wind)",
-  ash_areas: "Official ash areas (SIGMET)",
+  ash_areas: "Official ash areas (SIGMET, VAAC forecasts)",
   quakes: "Earthquakes",
   tsunami: "Tsunami warnings",
   thermal: "Satellite hotspots (NASA FIRMS key needed)",
   fires: "Wildfires around home (NASA FIRMS key needed)",
   replay: "Replay button (90 days)",
   cams: "Live camera images",
+  so2: "Sulfur dioxide map on (button on the globe)",
 };
 
 class MagmariumCardEditor extends HTMLElement {

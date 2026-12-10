@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.2.3b1 - 2026-12-10
+
+- **New Zealand from GeoNet:** the Volcanic Alert Levels (0 to 5) and aviation colour codes of Whakaari/White Island, Ruapehu, Taupō, Tongariro and the other New Zealand volcanoes, linked to their GeoNet pages
+- **Philippines from PHIVOLCS:** the alert levels of Taal, Mayon, Kanlaon, Bulusan and Pinatubo, linked to the newest bulletin
+- **Ash forecast from the Volcanic Ash Advisory Centres (Tokyo, Darwin):** the observed ash cloud and its forecast position after 6, 12 and 18 hours as amber areas on the globe, tap for heights, times and the advisory text. Covers Indonesia, Papua New Guinea, the Philippines, Japan, the Kuril Islands and Kamchatka. The "Ash near ..." sensors now also turn on when a forecast area reaches a place
+- **Sulfur dioxide map:** the daily NASA satellite map of SO2 clouds (OMPS on NOAA-20) as a layer on the globe, switched with the new molecule button (new data source, switched on for existing installations; the layer itself starts off, card option `so2: true` starts it on)
+- **Event entities for automations:** "Volcano activity" (alert level raised or lowered, eruption, ash cloud, new VONA), "Strong earthquake near home" (M5+ within 2000 km, M4+ within 300 km) and "Tsunami bulletin", each with the details as event data
+- **Diagnostics download:** the state of every data source with its last error, the settings and the counts, without the FIRMS key and the home position
+- README: coverage table with New Zealand, the Philippines and Kamchatka; example automation with the event entities
+
 ## 0.2.2 - 2026-12-10
 
 Stable release with everything from the 0.2.2 betas:

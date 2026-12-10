@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 DOMAIN = "magmarium"
-VERSION = "0.2.2"
+VERSION = "0.2.3b1"
 
 CONF_SOURCES = "sources"
 CONF_WATCHED = "watched_volcanoes"
@@ -20,15 +20,17 @@ SOURCE_SIGMET = "sigmet"
 SOURCE_QUAKES = "quakes"
 SOURCE_TSUNAMI = "tsunami"
 SOURCE_ITALY = "italy"
-SOURCES = [SOURCE_MAGMA, SOURCE_GVP_WEEKLY, SOURCE_OFFICIAL, SOURCE_ITALY, SOURCE_SIGMET, SOURCE_QUAKES, SOURCE_TSUNAMI]
+SOURCE_SO2 = "so2"
+SOURCES = [SOURCE_MAGMA, SOURCE_GVP_WEEKLY, SOURCE_OFFICIAL, SOURCE_ITALY, SOURCE_SIGMET, SOURCE_QUAKES, SOURCE_TSUNAMI, SOURCE_SO2]
 SOURCE_LABELS = {
     SOURCE_MAGMA: "MAGMA Indonesia (PVMBG)",
     SOURCE_GVP_WEEKLY: "Smithsonian / USGS Weekly Volcanic Activity Report",
-    SOURCE_OFFICIAL: "Official alert levels: USGS (US), Icelandic Met Office, JMA (Japan)",
-    SOURCE_SIGMET: "Volcanic ash SIGMETs (official ash areas for aviation)",
+    SOURCE_OFFICIAL: "Official alert levels: USGS (US), Icelandic Met Office, JMA (Japan), GeoNet (New Zealand), PHIVOLCS (Philippines)",
+    SOURCE_SIGMET: "Volcanic ash for aviation: SIGMETs and VAAC advisories with forecasts (Tokyo, Darwin)",
     SOURCE_QUAKES: "USGS earthquakes",
     SOURCE_TSUNAMI: "Tsunami warnings: NOAA (PTWC, NTWC) and BMKG InaTEWS",
     SOURCE_ITALY: "Italy: Civil Protection alert levels, INGV VONA notices and INGV earthquakes",
+    SOURCE_SO2: "Sulfur dioxide (SO2) clouds from satellite (NASA, OMPS on NOAA-20)",
 }
 DEFAULT_SOURCES = list(SOURCES)
 DEFAULT_WATCHED = ""
@@ -79,6 +81,10 @@ FEED_LABELS = {
     "ingv_vona": "INGV Etna Observatory (VONA)",
     "ingv_quakes": "INGV earthquakes (Italy)",
     "ingv_cams": "INGV cameras (Etna, Stromboli, Vulcano)",
+    "geonet": "GeoNet (New Zealand)",
+    "phivolcs": "PHIVOLCS (Philippines)",
+    "vaac": "Volcanic Ash Advisory Centres (Tokyo, Darwin)",
+    "so2": "NASA sulfur dioxide map",
 }
 # winds aloft for the ash drift simulation (Open-Meteo)
 WIND_MINUTES = 60
@@ -88,6 +94,9 @@ INGV_VONA_MINUTES = 15
 INGV_QUAKE_MINUTES = 15
 INGV_CAMS_MINUTES = 10  # the image path changes with every picture
 SIGMET_MINUTES = 15
+VAAC_MINUTES = 15
+# the daily sulfur dioxide map of the day before is complete in the morning (UTC)
+SO2_MINUTES = 3 * 60
 QUAKE_MINUTES = 15  # full refresh: USGS M4.5+ of the week and M2.5+ of the day
 QUAKE_FAST_MINUTES = 2  # new quakes: USGS M2.5+ of the day (small file, updated by USGS every minute)
 WIKI_DAYS = 30
@@ -124,6 +133,16 @@ EARTH_NIGHT_URL = (
     "144000/144898/BlackMarble_2016_01deg.jpg"
 )
 EARTH_DIR = "magmarium"
+# daily sulfur dioxide map (NASA GIBS, OMPS on NOAA-20, middle troposphere: volcanic plumes),
+# a transparent equirectangular image laid over the globe
+SO2_LAYER = "OMPS_NOAA20_SO2_Middle_Troposphere"
+SO2_URL = (
+    "https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi?SERVICE=WMS&REQUEST=GetMap&VERSION=1.3.0"
+    "&LAYERS={layer}&CRS=EPSG:4326&BBOX=-90,-180,90,180&WIDTH=2048&HEIGHT=1024"
+    "&FORMAT=image/png&TRANSPARENT=TRUE&TIME={date}"
+)
+SO2_PAGE = "https://so2.gsfc.nasa.gov/"
+SO2_FILE = "so2.png"
 ORBITARIUM_EARTH_DIR = "orbitarium"
 
 STORAGE_VERSION = 1

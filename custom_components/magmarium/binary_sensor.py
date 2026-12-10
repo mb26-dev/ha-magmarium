@@ -57,7 +57,10 @@ class AshNearSensor(MagmariumEntity, BinarySensorEntity):
         if lat is None or lon is None:
             return []
         data = self.coordinator.data or {}
-        return ash_threats(float(lat), float(lon), self._radius, data.get("volcanoes") or [], data.get("sigmets") or [])
+        return ash_threats(
+            float(lat), float(lon), self._radius, data.get("volcanoes") or [], data.get("sigmets") or [],
+            vaac=data.get("vaac") or [],
+        )
 
     @property
     def available(self) -> bool:
@@ -79,6 +82,6 @@ class AshNearSensor(MagmariumEntity, BinarySensorEntity):
             "volcano": nearest.get("volcano") if nearest else None,
             "kind": nearest.get("kind") if nearest else None,
             "eta_hours": nearest.get("eta_hours") if nearest else None,
-            "official": any(t["kind"] == "sigmet" for t in threats),
+            "official": any(t["kind"] in ("sigmet", "vaac") for t in threats),
             "threats": threats[:10],
         }

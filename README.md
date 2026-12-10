@@ -8,7 +8,7 @@
 
 <p align="center">
   <a href="https://github.com/hacs/integration"><img src="https://img.shields.io/badge/HACS-Default-41BDF5.svg" alt="HACS Default"></a>
-  <a href="https://github.com/mb26-dev/ha-magmarium/releases"><img src=".github/badge-release.svg" alt="Release v0.2.2"></a>
+  <a href="https://github.com/mb26-dev/ha-magmarium/releases"><img src=".github/badge-release.svg" alt="Release v0.2.3b1"></a>
   <img src="https://img.shields.io/badge/Home%20Assistant-2025.1%2B-blue" alt="Home Assistant">
   <img src="https://img.shields.io/badge/license-MIT-green" alt="License MIT">
   <a href="https://ko-fi.com/mb26dev"><img src="https://img.shields.io/badge/Ko--fi-Buy%20me%20a%20coffee-FF5E5B?logo=ko-fi&logoColor=white" alt="Buy me a coffee on Ko-fi"></a>
@@ -31,7 +31,10 @@ Magmarium started with Indonesia, but it covers every active volcano on Earth. W
 | **Iceland** | Icelandic Met Office (IMO): VONA notices and aviation colour code | |
 | **Japan** | Japan Meteorological Agency (JMA): volcanic warning levels | JMA live cameras |
 | **Italy** (Etna, Stromboli, Campi Flegrei, Vesuvius, Vulcano) | Italian Civil Protection (Dipartimento della Protezione Civile): national alert levels (green, yellow, orange, red). INGV Etna Observatory: VONA aviation notices for Etna and Stromboli | INGV live cameras (Etna, Stromboli, Vulcano), INGV earthquakes (small quakes near volcanoes, e.g. Campi Flegrei), official ash SIGMETs for European airspace |
-| **Everywhere else** (Philippines, Kamchatka, Andes, Central America, PNG, New Zealand ...) | Smithsonian / USGS Weekly Volcanic Activity Report | official ash SIGMETs worldwide, earthquakes M4.5+, tsunami warnings, GeoNet cameras in New Zealand |
+| **New Zealand** (Whakaari/White Island, Ruapehu, Taupō, Tongariro ...) | GeoNet (GNS Science): Volcanic Alert Level 0 to 5 and aviation colour code | GeoNet live cameras |
+| **Philippines** (Taal, Mayon, Kanlaon, Bulusan, Pinatubo) | PHIVOLCS: alert level 0 to 5 with the newest bulletin | Tokyo VAAC ash advisories with forecasts |
+| **Kamchatka & Kurils** | Tokyo VAAC: volcanic ash advisories with the forecast for 6, 12 and 18 hours | official ash SIGMETs |
+| **Everywhere else** (Andes, Central America, PNG, Vanuatu ...) | Smithsonian / USGS Weekly Volcanic Activity Report | official ash SIGMETs worldwide, Darwin VAAC ash advisories (Indonesia, PNG), earthquakes M4.5+, tsunami warnings, NASA sulfur dioxide map |
 
 In Italy two official statements can exist for one volcano: the Civil Protection alert level (hazard on the ground) and the INGV VONA colour code (aviation). The globe shows the higher one and the info box lists both. Ischia, Pantelleria, Colli Albani, Lipari and Panarea have no Civil Protection levels yet; they show up from the weekly report.
 
@@ -82,6 +85,8 @@ In Italy two official statements can exist for one volcano: the Civil Protection
 - Filter chips: all, erupting, ash clouds, elevated
 - **Region buttons:** one tap turns the globe to Indonesia, Japan, Iceland, the Andes and twelve more volcanic regions, each with its number of active volcanoes
 - **Official ash areas:** volcanic ash SIGMETs drawn as live polygons with height and validity, tap for the full text
+- **Ash forecast (VAAC):** the Volcanic Ash Advisories of the Tokyo and Darwin centres: the observed ash cloud in amber and where it will be after 6, 12 and 18 hours as fainter, dotted areas, each labelled with its hour. Useful before a flight
+- **Sulfur dioxide (SO2):** the daily NASA satellite map of volcanic SO2 clouds (OMPS on NOAA-20) laid over the globe, switched with the molecule button. It also shows large eruptions where no observatory reports
 - **Earthquakes** of the last 7 days as rings, orange near a volcano, fresh ones pulse
 - **Tsunami warnings:** official bulletins of NOAA (PTWC, NTWC) and BMKG InaTEWS roll out as waves from the epicentre, in the colour of the alert (warning, watch, advisory, information), with a banner in the compact card
 - **Satellite hotspots** (optional, free NASA FIRMS key): VIIRS thermal anomalies at the summit glow on the ground, with radiative power in MW
@@ -113,6 +118,16 @@ In Italy two official statements can exist for one volcano: the Civil Protection
 | Wildfires (with FIRMS key) | fires around home seen in the last 24 h | nearest distance and direction, strongest fire (MW), fires within 25 / 100 / 300 km, total power, the 25 nearest fires with position, power, detections and last pass |
 | Ash near `<place>` (binary) | on when ash comes within the radius of a place | nearest distance, volcano, kind (SIGMET, plume or drift track), hours until the drift track arrives, official |
 | Data sources (diagnostic) | ok, degraded or waiting | status of every feed, cache sizes, Earth imagery |
+
+**Event entities** (for automations, see below)
+
+| Entity | Event types | Data |
+| --- | --- | --- |
+| Volcano activity | `level_raised`, `level_lowered`, `eruption`, `ash_cloud`, `vona` | volcano, country, level and previous level, official alert, aviation colour, distance from home, ash height and direction, notice text and link |
+| Strong earthquake near home | `earthquake`: M5+ within 2000 km of home, M4+ within 300 km | magnitude, depth, distance, direction, place, nearby volcano, link |
+| Tsunami bulletin | `tsunami`: every new bulletin | level, category, region, magnitude, distance from home, sources, link |
+
+**Diagnostics:** Settings > Devices & services > Magmarium > ⋮ > *Download diagnostics* gives the state of every data source with its last error, the settings and the counts. The NASA FIRMS key and the home position are never included. Please attach it to bug reports.
 
 If a source has not answered for 24 hours, Home Assistant shows a repair notice. The last known data stays on the globe, and the notice disappears by itself when the source answers again.
 
@@ -153,7 +168,7 @@ All settings are done in the UI and can be changed later under **Configure**:
 
 | Option | Default | Description |
 | --- | --- | --- |
-| Data sources | all | MAGMA Indonesia: official alert levels and VONA notices for all Indonesian volcanoes. Weekly report: worldwide activity from the Smithsonian Global Volcanism Program and USGS. Official alert levels: USGS (US volcanoes), Icelandic Met Office, Japan Meteorological Agency. Ash SIGMETs: official volcanic ash areas for aviation. Earthquakes: USGS. Tsunami warnings: NOAA PTWC / NTWC and BMKG InaTEWS. Italy: Civil Protection alert levels, INGV VONA notices (Etna, Stromboli) and INGV earthquakes. |
+| Data sources | all | MAGMA Indonesia: official alert levels and VONA notices for all Indonesian volcanoes. Weekly report: worldwide activity from the Smithsonian Global Volcanism Program and USGS. Official alert levels: USGS (US volcanoes), Icelandic Met Office, Japan Meteorological Agency, GeoNet (New Zealand), PHIVOLCS (Philippines). Ash for aviation: SIGMETs worldwide and the VAAC advisories with forecasts (Tokyo, Darwin). Earthquakes: USGS. Tsunami warnings: NOAA PTWC / NTWC and BMKG InaTEWS. Italy: Civil Protection alert levels, INGV VONA notices (Etna, Stromboli) and INGV earthquakes. Sulfur dioxide: daily NASA SO2 map. |
 | Volcanoes to watch | empty | Comma separated names, e.g. `Semeru, Merapi, Anak Krakatau, Lewotobi`. Each one gets its own sensor. |
 | Places to watch for ash | Home | Zones, for example your home and your airports. Each gets an "Ash near ..." sensor. |
 | Ash warning radius | 150 km | Distance around each place. |
@@ -358,12 +373,37 @@ Pick the "Erupting volcanoes" and the "Tsunami alerts" sensors, a radius for eru
     message: "{{ message }}"
 ```
 
+**Event entities**
+
+The event entities fire once per change, so an automation needs no template to find out what is new:
+
+```yaml
+triggers:
+  - trigger: state
+    entity_id: event.magmarium_volcano_activity
+conditions:
+  - condition: template
+    value_template: >
+      {{ trigger.to_state.attributes.event_type in ['level_raised', 'eruption']
+         and (trigger.to_state.attributes.distance_km or 99999) < 1500 }}
+actions:
+  - action: notify.notify
+    data:
+      title: "{{ trigger.to_state.attributes.volcano }}"
+      message: >
+        {{ trigger.to_state.attributes.event_type | replace('_', ' ') }}:
+        {{ trigger.to_state.attributes.alert or trigger.to_state.attributes.level_key }},
+        {{ trigger.to_state.attributes.distance_km }} km from home
+```
+
 ## How it reads the reports
 
 | Shown on the globe | Comes from |
 | --- | --- |
-| Colour of the ring | Indonesia: official MAGMA alert level (Level I Normal, II Waspada, III Siaga, IV Awas). US volcanoes: USGS alert level and aviation colour code. Iceland: aviation colour code of the Icelandic Met Office. Japan: JMA alert level (levels 4 and 5 both show as Warning). Italy: Civil Protection alert level or INGV VONA colour code, the higher one. Elsewhere: the weekly report (new eruptive activity = Watch, unrest or ongoing activity = Advisory). |
+| Colour of the ring | Indonesia: official MAGMA alert level (Level I Normal, II Waspada, III Siaga, IV Awas). US volcanoes: USGS alert level and aviation colour code. Iceland: aviation colour code of the Icelandic Met Office. Japan: JMA alert level (levels 4 and 5 both show as Warning). New Zealand: GeoNet level 0 Normal, 1 and 2 Advisory, 3 Watch, 4 and 5 Warning, or the aviation colour code if higher. Philippines: PHIVOLCS level 0 Normal, 1 and 2 Advisory, 3 Watch, 4 and 5 Warning. Italy: Civil Protection alert level or INGV VONA colour code, the higher one. Elsewhere: the weekly report (new eruptive activity = Watch, unrest or ongoing activity = Advisory). |
 | Grey dashed area | a valid volcanic ash SIGMET: the official ash area for aviation. A volcano named in it gets an ash plume moving in the SIGMET direction. |
+| Amber area with `+6 h`, `+12 h`, `+18 h` | a Volcanic Ash Advisory (Tokyo or Darwin VAAC): the observed ash cloud (shown for 6 hours) and its official forecast positions, fainter the further ahead. |
+| Yellow to red haze | the NASA sulfur dioxide map of the day before (OMPS on NOAA-20, middle troposphere), when switched on with the molecule button. Gaps between the satellite swaths are normal. |
 | Rings | USGS earthquakes of the last 7 days; orange within 30 km of a volcano. Small volcanic quakes, for example in Indonesia, are often not in this catalogue. In Italy the INGV catalogue is used: M2+ near a volcano, M3+ elsewhere. |
 | Coloured waves from a point | a tsunami bulletin in force (NOAA PTWC / NTWC, BMKG InaTEWS): red warning or threat, orange watch, yellow advisory, blue information statement. The waves only mark the event, they are not a forecast of the tsunami. |
 | Hot glow on the ground | satellite hotspots of the last 48 hours within 5 km of the summit (NASA FIRMS, VIIRS); brighter with more radiative power |

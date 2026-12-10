@@ -59,10 +59,31 @@ def ash_threats(
     volcanoes: list[dict[str, Any]],
     sigmets: list[dict[str, Any]],
     winds: dict[str, dict[str, Any]] | None = None,
+    vaac: list[dict[str, Any]] | None = None,
 ) -> list[dict[str, Any]]:
     """Every ash source within radius_km of a place, nearest first."""
     winds = winds or {}
     found: list[dict[str, Any]] = []
+    # Volcanic Ash Advisories: the observed cloud and its official forecast positions (6, 12, 18 hours)
+    for a in vaac or []:
+        best: tuple[float, int | None, dict[str, Any]] | None = None
+        stages = [(None, a.get("obs") or [])] + [(f["hours"], f["layers"]) for f in a.get("forecast") or []]
+        for hours, layers in stages:
+            for layer in layers:
+                d = distance_to_polygon_km(lat, lon, layer.get("poly") or [])
+                if best is None or d < best[0]:
+                    best = (d, hours, layer)
+        if best is not None and best[0] <= radius_km:
+            found.append({
+                "kind": "vaac",
+                "forecast": best[1] is not None,
+                "eta_hours": best[1],
+                "volcano": a.get("volcano"),
+                "distance_km": round(best[0], 1),
+                "inside": best[0] == 0.0,
+                "top_m": best[2].get("top_m"),
+                "vaac": a.get("vaac"),
+            })
     for s in sigmets:
         d = distance_to_polygon_km(lat, lon, s.get("poly") or [])
         forecast = False

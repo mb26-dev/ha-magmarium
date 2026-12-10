@@ -49,6 +49,13 @@ from .const import (
     ORBITARIUM_EARTH_DIR,
     QUAKE_MINUTES,
     SIGMET_MINUTES,
+    SO2_FILE,
+    SO2_LAYER,
+    SO2_MINUTES,
+    SO2_PAGE,
+    SO2_URL,
+    SOURCE_SO2,
+    VAAC_MINUTES,
     SOURCE_DOWN_HOURS,
     SOURCE_GVP_WEEKLY,
     SOURCE_LABELS,
@@ -131,6 +138,15 @@ from .hazards import (
     thermal_summary,
 )
 from .model import build_history, build_volcanoes
+from .regional import GEONET_VAL_URL, PHIVOLCS_URL, parse_geonet, parse_phivolcs
+from .vaac import (
+    DARWIN_URL,
+    TOKYO_LIST_URL,
+    VAAC_MAX_AGE_HOURS,
+    current_advisories,
+    parse_advisory_page,
+    tokyo_latest,
+)
 from .parsing import haversine_km, parse_gvp_catalog, parse_gvp_weekly, parse_level_page, parse_vona_list
 from .wind import build_url as wind_url, parse_response as parse_wind, points_key, wind_for, wind_points
 
@@ -173,11 +189,15 @@ FEEDS = {
     "usgs": (SOURCE_OFFICIAL, OFFICIAL_MINUTES),
     "imo": (SOURCE_OFFICIAL, OFFICIAL_MINUTES),
     "jma": (SOURCE_OFFICIAL, OFFICIAL_MINUTES),
+    "geonet": (SOURCE_OFFICIAL, OFFICIAL_MINUTES),
+    "phivolcs": (SOURCE_OFFICIAL, OFFICIAL_MINUTES),
     "dpc": (SOURCE_ITALY, DPC_MINUTES),
     "ingv_vona": (SOURCE_ITALY, INGV_VONA_MINUTES),
     "ingv_quakes": (SOURCE_ITALY, INGV_QUAKE_MINUTES),
     "ingv_cams": (SOURCE_ITALY, INGV_CAMS_MINUTES),
     "sigmet": (SOURCE_SIGMET, SIGMET_MINUTES),
+    "vaac": (SOURCE_SIGMET, VAAC_MINUTES),
+    "so2": (SOURCE_SO2, SO2_MINUTES),
     "quakes": (SOURCE_QUAKES, QUAKE_MINUTES),
     "wiki": (None, WIKI_DAYS * 24 * 60),
     "cams": (None, CAMS_MINUTES),
@@ -188,11 +208,12 @@ FEEDS = {
 }
 # feeds read in the main loop, in this order
 MAIN_FEEDS = (
-    "catalog", "wiki", "magma_levels", "magma_vona", "gvp_weekly", "usgs", "imo", "jma",
-    "dpc", "ingv_vona", "sigmet", "quakes", "ingv_quakes", "cams", "ingv_cams", "tsunami", "thermal", "fires",
+    "catalog", "wiki", "magma_levels", "magma_vona", "gvp_weekly", "usgs", "imo", "jma", "geonet", "phivolcs",
+    "dpc", "ingv_vona", "sigmet", "vaac", "quakes", "ingv_quakes", "cams", "ingv_cams", "tsunami", "thermal", "fires",
+    "so2",
 )
 # repair issues are raised per source, for the feeds of that source
-REPAIR_SOURCES = (SOURCE_MAGMA, SOURCE_GVP_WEEKLY, SOURCE_OFFICIAL, SOURCE_ITALY, SOURCE_SIGMET, SOURCE_QUAKES)
+REPAIR_SOURCES = (SOURCE_MAGMA, SOURCE_GVP_WEEKLY, SOURCE_OFFICIAL, SOURCE_ITALY, SOURCE_SIGMET, SOURCE_QUAKES, SOURCE_SO2)
 
 
 class FeedError(Exception):
@@ -227,6 +248,9 @@ class MagmariumData:
         # official alert levels per source, ash SIGMETs, earthquakes, Wikipedia titles per volcano number
         self.official: dict[str, list[dict[str, Any]]] = {}
         self.sigmets: list[dict[str, Any]] = []
+        # Volcanic Ash Advisories of the last hours (all centres), the daily SO2 map
+        self.vaac: list[dict[str, Any]] = []
+        self.so2: dict[str, Any] = {}
         self.quakes: list[dict[str, Any]] = []
         self.ingv_quakes: list[dict[str, Any]] = []
         self.wiki: dict[str, list[str]] = {}
@@ -271,6 +295,8 @@ class MagmariumData:
             self.wind_key = stored.get("wind_key") or ""
             self.official = stored.get("official") or {}
             self.sigmets = stored.get("sigmets") or []
+            self.vaac = stored.get("vaac") or []
+            self.so2 = stored.get("so2") or {}
             self.quakes = stored.get("quakes") or []
             self.ingv_quakes = stored.get("ingv_quakes") or []
             self.wiki = stored.get("wiki") or {}
@@ -294,6 +320,8 @@ class MagmariumData:
             "wind_key": self.wind_key,
             "official": self.official,
             "sigmets": self.sigmets,
+            "vaac": self.vaac,
+            "so2": self.so2,
             "quakes": self.quakes,
             "ingv_quakes": self.ingv_quakes,
             "wiki": self.wiki,
@@ -453,6 +481,22 @@ class MagmariumData:
             warning = await self._get(JMA_WARNING_URL)
             vlist = await self._get(JMA_LIST_URL)
             self.official["jma"] = await self.hass.async_add_executor_job(parse_jma, warning, vlist)
+        elif feed == "geonet":
+            text = await self._get(GEONET_VAL_URL)
+            rows = await self.hass.async_add_executor_job(parse_geonet, text)
+            if not rows:
+                raise FeedError("no alert levels found in the GeoNet data")
+            self.official["geonet"] = rows
+        elif feed == "phivolcs":
+            page = await self._get(PHIVOLCS_URL)
+            rows = await self.hass.async_add_executor_job(parse_phivolcs, page)
+            if not rows:
+                raise FeedError("no alert levels found on the PHIVOLCS Volcano Status page")
+            self.official["phivolcs"] = rows
+        elif feed == "vaac":
+            await self._refresh_vaac()
+        elif feed == "so2":
+            await self._refresh_so2()
         elif feed == "dpc":
             text = await self._get(DPC_URL)
             rows = await self.hass.async_add_executor_job(parse_dpc_levels, text)
@@ -490,6 +534,52 @@ class MagmariumData:
             await self._refresh_thermal()
         elif feed == "fires":
             await self._refresh_fires()
+
+    async def _refresh_vaac(self) -> None:
+        """Tokyo and Darwin VAAC; one failing centre keeps the advisories of the other."""
+        now = datetime.now(timezone.utc)
+        found: list[dict[str, Any]] = []
+        errors: list[str] = []
+        try:
+            page = await self._get(TOKYO_LIST_URL)
+            urls = await self.hass.async_add_executor_job(tokyo_latest, page, now)
+            for url in urls:
+                text = await self._get(url)
+                found.extend(await self.hass.async_add_executor_job(parse_advisory_page, text, url))
+        except FeedError as err:
+            errors.append(f"Tokyo: {err}")
+        try:
+            page = await self._get(DARWIN_URL)
+            found.extend(await self.hass.async_add_executor_job(parse_advisory_page, page, DARWIN_URL))
+        except FeedError as err:
+            errors.append(f"Darwin: {err}")
+        if len(errors) == 2:
+            raise FeedError("; ".join(errors))
+        if errors:
+            _LOGGER.debug("Magmarium VAAC: %s", "; ".join(errors))
+        oldest = (now - timedelta(hours=VAAC_MAX_AGE_HOURS)).isoformat()
+        known = {(a.get("vaac"), a.get("volcano"), a["issued"]) for a in found}
+        # advisories of a centre that failed this time are kept until they are outdated
+        kept = [a for a in self.vaac if a["issued"] >= oldest and (a.get("vaac"), a.get("volcano"), a["issued"]) not in known]
+        self.vaac = sorted([*found, *kept], key=lambda a: a["issued"], reverse=True)[:60]
+
+    async def _refresh_so2(self) -> None:
+        """Daily sulfur dioxide map of the day before (complete by now), as a transparent overlay."""
+        day = (datetime.now(timezone.utc) - timedelta(days=1)).date().isoformat()
+        if self.so2.get("date") == day and (self.earth_dir / SO2_FILE).is_file():
+            return
+        image = await self._get(SO2_URL.format(layer=SO2_LAYER, date=day), binary=True)
+        if not image or not image.startswith(b"\x89PNG"):
+            raise FeedError("the NASA sulfur dioxide map is not a PNG image")
+
+        def _write() -> None:
+            self.earth_dir.mkdir(parents=True, exist_ok=True)
+            tmp = self.earth_dir / f"{SO2_FILE}.tmp"
+            tmp.write_bytes(image)
+            tmp.replace(self.earth_dir / SO2_FILE)
+
+        await self.hass.async_add_executor_job(_write)
+        self.so2 = {"date": day, "layer": SO2_LAYER, "page": SO2_PAGE}
 
     async def _refresh_tsunami(self) -> None:
         """NOAA warning centers and BMKG; one failing source keeps the others."""
@@ -790,7 +880,7 @@ class MagmariumData:
         now_iso = now.isoformat()
         official: list[dict[str, Any]] = []
         if SOURCE_OFFICIAL in self.sources:
-            for key in ("usgs", "imo", "jma"):
+            for key in ("usgs", "imo", "jma", "geonet", "phivolcs"):
                 official.extend(self.official.get(key) or [])
         if SOURCE_ITALY in self.sources:
             for key in ("dpc", "ingv"):
@@ -846,6 +936,9 @@ class MagmariumData:
                 tsunami.append(ev)
         result["tsunami"] = tsunami
 
+        # Volcanic Ash Advisories: newest per volcano while it holds an ash cloud or a forecast
+        result["vaac"] = current_advisories(self.vaac, now) if SOURCE_SIGMET in self.sources else []
+
         # satellite hotspots at the summit (NASA FIRMS)
         oldest = (now - timedelta(hours=THERMAL_MAX_HOURS)).isoformat()
         for v in volcanoes:
@@ -878,6 +971,14 @@ class MagmariumData:
             "volcanoes": [_card_volcano(v) for v in volcanoes if v["lat"] is not None],
             "catalog": catalog_rows,
             "sigmets": result.get("sigmets") or [],
+            "vaac": [
+                {k: a.get(k) for k in (
+                    "vaac", "volcano", "number", "lat", "lon", "issued", "obs_time", "obs", "forecast",
+                    "toward_deg", "speed_kt", "details", "url",
+                )}
+                for a in result["vaac"]
+            ],
+            "so2": dict(self.so2) if SOURCE_SO2 in self.sources and self.so2.get("date") else None,
             "quakes": [
                 [q["lat"], q["lon"], q["mag"], q["depth_km"], q["time"], q["place"], q["url"], q.get("volcano")]
                 for q in quakes
@@ -954,6 +1055,9 @@ class MagmariumData:
                     break
 
     def earth_path(self, kind: str) -> Path | None:
+        if kind == "so2":
+            path = self.earth_dir / SO2_FILE
+            return path if SOURCE_SO2 in self.sources and self.so2.get("date") and path.is_file() else None
         if kind == "day":
             return self.earth_day_file
         if kind == "night":
