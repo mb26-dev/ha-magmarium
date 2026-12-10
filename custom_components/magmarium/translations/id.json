@@ -1,0 +1,160 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Magmarium",
+        "description": "Gunung api aktif di globe yang hidup. Pilih sumber data dan, bila perlu, gunung api yang dipantau (dipisahkan koma, mis. Semeru, Merapi, Krakatau). Setiap gunung api yang dipantau mendapat sensornya sendiri.",
+        "data": {
+          "sources": "Sumber data",
+          "watched_volcanoes": "Gunung api yang dipantau",
+          "places": "Tempat yang dipantau terhadap abu",
+          "ash_radius_km": "Radius peringatan abu",
+          "firms_map_key": "Kunci peta NASA FIRMS (opsional)",
+          "fire_radius_km": "Radius kebakaran hutan di sekitar rumah"
+        },
+        "data_description": {
+          "sources": "MAGMA Indonesia: tingkat aktivitas resmi dan VONA (awan abu) untuk Indonesia. Laporan mingguan: aktivitas di seluruh dunia (Smithsonian / USGS). Tingkat peringatan resmi: USGS (US), Icelandic Met Office, JMA (Japan), GeoNet (NZ), PHIVOLCS, VMGD (Vanuatu). Abu untuk penerbangan: SIGMET + VAAC (Tokyo, Darwin, Washington), prakiraan 6, 12 dan 18 jam. Gempa bumi: USGS. Peringatan tsunami: NOAA (PTWC, NTWC), BMKG InaTEWS. Italia: Protezione Civile, INGV (VONA, gempa bumi). Sulfur dioksida: NASA SO2 (OMPS, NOAA-20).",
+          "watched_volcanoes": "Nama seperti di sumber, mis. Semeru, Merapi, Anak Krakatau, Lewotobi, Etna.",
+          "places": "Zona seperti Rumah atau bandara Anda. Masing-masing mendapat sensor biner yang menyala bila awan abu, area abu resmi (SIGMET atau prakiraan VAAC) atau jalur hanyut simulasi masuk ke dalam radius.",
+          "ash_radius_km": "Jarak di sekitar setiap tempat, dalam km.",
+          "firms_map_key": "Kunci gratis dari firms.modaps.eosdis.nasa.gov/api/map_key. Dengan kunci ini Magmarium menampilkan titik panas satelit (anomali termal, VIIRS) di puncak gunung api aktif. Kosongkan untuk mematikan.",
+          "fire_radius_km": "Kebakaran hutan dalam jarak ini dari lokasi rumah Anda ditampilkan di globe dan dihitung oleh sensor Kebakaran hutan (memerlukan kunci FIRMS). 0 mematikan, 20000 mencakup seluruh dunia."
+        }
+      }
+    },
+    "error": {
+      "no_sources": "Pilih setidaknya satu sumber data."
+    },
+    "abort": {
+      "already_configured": "Magmarium sudah disiapkan.",
+      "single_instance_allowed": "Magmarium sudah disiapkan."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Magmarium",
+        "data": {
+          "sources": "Sumber data",
+          "watched_volcanoes": "Gunung api yang dipantau",
+          "places": "Tempat yang dipantau terhadap abu",
+          "ash_radius_km": "Radius peringatan abu",
+          "firms_map_key": "Kunci peta NASA FIRMS (opsional)",
+          "fire_radius_km": "Radius kebakaran hutan di sekitar rumah"
+        },
+        "data_description": {
+          "watched_volcanoes": "Dipisahkan koma, mis. Semeru, Merapi, Krakatau. Masing-masing mendapat sensornya sendiri.",
+          "places": "Zona seperti Rumah atau bandara Anda. Masing-masing mendapat sensor biner yang menyala bila awan abu, area abu resmi (SIGMET atau prakiraan VAAC) atau jalur hanyut simulasi masuk ke dalam radius.",
+          "ash_radius_km": "Jarak di sekitar setiap tempat, dalam km.",
+          "firms_map_key": "Kunci gratis dari firms.modaps.eosdis.nasa.gov/api/map_key. Dengan kunci ini Magmarium menampilkan titik panas satelit (anomali termal, VIIRS) di puncak gunung api aktif. Kosongkan untuk mematikan.",
+          "fire_radius_km": "Kebakaran hutan dalam jarak ini dari lokasi rumah Anda ditampilkan di globe dan dihitung oleh sensor Kebakaran hutan (memerlukan kunci FIRMS). 0 mematikan, 20000 mencakup seluruh dunia."
+        }
+      }
+    },
+    "error": {
+      "no_sources": "Pilih setidaknya satu sumber data."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "elevated": {
+        "name": "Gunung api dengan status meningkat"
+      },
+      "erupting": {
+        "name": "Gunung api yang erupsi"
+      },
+      "ash_clouds": {
+        "name": "Awan abu"
+      },
+      "nearest": {
+        "name": "Gunung api aktif terdekat"
+      },
+      "latest_vona": {
+        "name": "VONA terbaru"
+      },
+      "status": {
+        "name": "Sumber data",
+        "state": {
+          "ok": "OK",
+          "degraded": "Terganggu",
+          "waiting": "Menunggu"
+        }
+      },
+      "volcano": {
+        "name": "{volcano}",
+        "state": {
+          "unknown": "Tidak diketahui",
+          "normal": "Normal",
+          "advisory": "Waspada",
+          "watch": "Siaga",
+          "warning": "Awas"
+        }
+      },
+      "sigmets": {
+        "name": "SIGMET abu"
+      },
+      "volcanic_quakes": {
+        "name": "Gempa bumi dekat gunung api"
+      },
+      "tsunami": {
+        "name": "Peringatan tsunami"
+      },
+      "thermal": {
+        "name": "Anomali termal"
+      },
+      "wildfires": {
+        "name": "Kebakaran hutan"
+      },
+      "quakes_near_home": {
+        "name": "Gempa bumi dekat rumah"
+      }
+    },
+    "binary_sensor": {
+      "ash_near": {
+        "name": "Abu dekat {place}"
+      }
+    },
+    "event": {
+      "volcano_activity": {
+        "name": "Aktivitas gunung api",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "level_raised": "Status dinaikkan",
+              "level_lowered": "Status diturunkan",
+              "eruption": "Erupsi",
+              "ash_cloud": "Awan abu",
+              "vona": "VONA baru"
+            }
+          }
+        }
+      },
+      "strong_earthquake": {
+        "name": "Gempa kuat dekat rumah",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "earthquake": "Gempa bumi"
+            }
+          }
+        }
+      },
+      "tsunami_bulletin": {
+        "name": "Buletin tsunami",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "tsunami": "Buletin tsunami"
+            }
+          }
+        }
+      }
+    }
+  },
+  "issues": {
+    "source_down": {
+      "title": "{source} tidak dapat dijangkau",
+      "description": "Magmarium tidak dapat memuat data dari {source} selama lebih dari {hours} jam. Data terakhir yang diketahui tetap ditampilkan. Tidak perlu tindakan apa pun jika sumber hanya sementara tidak tersedia; masalah ini hilang sendiri setelah sumber menjawab lagi."
+    }
+  }
+}

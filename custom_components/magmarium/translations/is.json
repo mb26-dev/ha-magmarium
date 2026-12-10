@@ -1,0 +1,160 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Magmarium",
+        "description": "Virk eldfjöll á lifandi hnetti. Veldu gagnalindir og, ef þú vilt, eldfjöll til að fylgjast með (aðskilin með kommu, t.d. Semeru, Merapi, Krakatau). Hvert eldfjall sem fylgst er með fær eigin skynjara.",
+        "data": {
+          "sources": "Gagnalindir",
+          "watched_volcanoes": "Eldfjöll til að fylgjast með",
+          "places": "Staðir sem fylgst er með vegna ösku",
+          "ash_radius_km": "Viðvörunarradíus ösku",
+          "firms_map_key": "NASA FIRMS kortalykill (valfrjálst)",
+          "fire_radius_km": "Radíus gróðurelda í kringum heimili"
+        },
+        "data_description": {
+          "sources": "MAGMA Indonesia: opinber viðbúnaðarstig og VONA-tilkynningar (öskuský) fyrir Indónesíu. Vikuskýrsla: virkni um allan heim (Smithsonian / USGS). Opinber viðbúnaðarstig: USGS (US), Icelandic Met Office, JMA (Japan), GeoNet (NZ), PHIVOLCS, VMGD (Vanuatu). Aska fyrir flug: SIGMET + VAAC (Tokyo, Darwin, Washington), spá fyrir 6, 12 og 18 klst.. Jarðskjálftar: USGS. Flóðbylgjuviðvaranir: NOAA (PTWC, NTWC), BMKG InaTEWS. Ítalía: Protezione Civile, INGV (VONA, jarðskjálftar). Brennisteinstvíoxíð: NASA SO2 (OMPS, NOAA-20).",
+          "watched_volcanoes": "Nöfn eins og í gagnalindunum, t.d. Semeru, Merapi, Anak Krakatau, Lewotobi, Etna.",
+          "places": "Svæði eins og Heima eða flugvellirnir þínir. Hvert fær tvíundarskynjara sem kviknar þegar öskuský, opinbert öskusvæði (SIGMET eða VAAC-spá) eða hermd rekslóð kemur inn fyrir radíusinn.",
+          "ash_radius_km": "Fjarlægð í kringum hvern stað, í km.",
+          "firms_map_key": "Ókeypis lykill frá firms.modaps.eosdis.nasa.gov/api/map_key. Með honum sýnir Magmarium hitabletti úr gervihnöttum (hitafrávik, VIIRS) á tindum virkra eldfjalla. Skildu eftir autt til að slökkva.",
+          "fire_radius_km": "Gróðureldar innan þessarar fjarlægðar frá heimili eru sýndir á hnettinum og taldir af skynjaranum Gróðureldar (þarf FIRMS-lykil). 0 slekkur, 20000 nær yfir allan heiminn."
+        }
+      }
+    },
+    "error": {
+      "no_sources": "Veldu að minnsta kosti eina gagnalind."
+    },
+    "abort": {
+      "already_configured": "Magmarium er þegar uppsett.",
+      "single_instance_allowed": "Magmarium er þegar uppsett."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Magmarium",
+        "data": {
+          "sources": "Gagnalindir",
+          "watched_volcanoes": "Eldfjöll til að fylgjast með",
+          "places": "Staðir sem fylgst er með vegna ösku",
+          "ash_radius_km": "Viðvörunarradíus ösku",
+          "firms_map_key": "NASA FIRMS kortalykill (valfrjálst)",
+          "fire_radius_km": "Radíus gróðurelda í kringum heimili"
+        },
+        "data_description": {
+          "watched_volcanoes": "Aðskilin með kommu, t.d. Semeru, Merapi, Krakatau. Hvert fær eigin skynjara.",
+          "places": "Svæði eins og Heima eða flugvellirnir þínir. Hvert fær tvíundarskynjara sem kviknar þegar öskuský, opinbert öskusvæði (SIGMET eða VAAC-spá) eða hermd rekslóð kemur inn fyrir radíusinn.",
+          "ash_radius_km": "Fjarlægð í kringum hvern stað, í km.",
+          "firms_map_key": "Ókeypis lykill frá firms.modaps.eosdis.nasa.gov/api/map_key. Með honum sýnir Magmarium hitabletti úr gervihnöttum (hitafrávik, VIIRS) á tindum virkra eldfjalla. Skildu eftir autt til að slökkva.",
+          "fire_radius_km": "Gróðureldar innan þessarar fjarlægðar frá heimili eru sýndir á hnettinum og taldir af skynjaranum Gróðureldar (þarf FIRMS-lykil). 0 slekkur, 20000 nær yfir allan heiminn."
+        }
+      }
+    },
+    "error": {
+      "no_sources": "Veldu að minnsta kosti eina gagnalind."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "elevated": {
+        "name": "Eldfjöll með hækkað viðbúnaðarstig"
+      },
+      "erupting": {
+        "name": "Eldfjöll í gosi"
+      },
+      "ash_clouds": {
+        "name": "Öskuský"
+      },
+      "nearest": {
+        "name": "Næsta virka eldfjall"
+      },
+      "latest_vona": {
+        "name": "Nýjasta VONA"
+      },
+      "status": {
+        "name": "Gagnalindir",
+        "state": {
+          "ok": "Í lagi",
+          "degraded": "Skert",
+          "waiting": "Bíður"
+        }
+      },
+      "volcano": {
+        "name": "{volcano}",
+        "state": {
+          "unknown": "Óþekkt",
+          "normal": "Eðlilegt",
+          "advisory": "Óvissa",
+          "watch": "Hættustig",
+          "warning": "Neyðarstig"
+        }
+      },
+      "sigmets": {
+        "name": "Ösku-SIGMET"
+      },
+      "volcanic_quakes": {
+        "name": "Jarðskjálftar nálægt eldfjöllum"
+      },
+      "tsunami": {
+        "name": "Flóðbylgjuviðvaranir"
+      },
+      "thermal": {
+        "name": "Hitafrávik"
+      },
+      "wildfires": {
+        "name": "Gróðureldar"
+      },
+      "quakes_near_home": {
+        "name": "Jarðskjálftar nálægt heimili"
+      }
+    },
+    "binary_sensor": {
+      "ash_near": {
+        "name": "Aska nálægt {place}"
+      }
+    },
+    "event": {
+      "volcano_activity": {
+        "name": "Eldvirkni",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "level_raised": "Viðbúnaðarstig hækkað",
+              "level_lowered": "Viðbúnaðarstig lækkað",
+              "eruption": "Eldgos",
+              "ash_cloud": "Öskuský",
+              "vona": "Ný VONA"
+            }
+          }
+        }
+      },
+      "strong_earthquake": {
+        "name": "Sterkur jarðskjálfti nálægt heimili",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "earthquake": "Jarðskjálfti"
+            }
+          }
+        }
+      },
+      "tsunami_bulletin": {
+        "name": "Flóðbylgjutilkynning",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "tsunami": "Flóðbylgjutilkynning"
+            }
+          }
+        }
+      }
+    }
+  },
+  "issues": {
+    "source_down": {
+      "title": "Ekki næst í {source}",
+      "description": "Magmarium gat ekki sótt gögn frá {source} í meira en {hours} klukkustundir. Síðustu þekktu gögn eru enn sýnd. Ekkert þarf að gera ef lindin liggur aðeins tímabundið niðri; tilkynningin hverfur sjálfkrafa þegar lindin svarar aftur."
+    }
+  }
+}

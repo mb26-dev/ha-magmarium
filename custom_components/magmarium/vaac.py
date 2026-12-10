@@ -7,6 +7,8 @@ after 6, 12 and 18 hours, each as one or more polygons with a flight level range
   advisories of other centres for its area (Kamchatka, Kuril Islands, Japan, Philippines)
 - Darwin VAAC (Bureau of Meteorology): one page with the advisories of the last 24 hours
   (Indonesia, Papua New Guinea, southern Philippines)
+- Washington VAAC (NOAA): a list of the volcanoes with advisories in the last 24 hours and one
+  page per volcano with its most recent advisory (Mexico, Central America, Caribbean, Andes)
 """
 
 from __future__ import annotations
@@ -22,6 +24,9 @@ from .parsing import safe_url
 TOKYO_LIST_URL = "https://www.data.jma.go.jp/vaac/data/vaac_list.html"
 TOKYO_BASE = "https://www.data.jma.go.jp/vaac/data/"
 DARWIN_URL = "https://www.bom.gov.au/aviation/volcanic-ash/darwin-va-advisory.shtml"
+WASHINGTON_LIST_URL = "https://www.ospo.noaa.gov/products/atmosphere/vaac/messages.html"
+WASHINGTON_BASE = "https://www.ospo.noaa.gov/products/atmosphere/vaac/"
+WASHINGTON_MAX_FETCH = 12
 
 # a forecast reaches 18 hours ahead: older advisories no longer describe the ash
 VAAC_MAX_AGE_HOURS = 18
@@ -53,6 +58,7 @@ _MOVE = re.compile(r"\bMOV\s+([NESW]{1,3})\s+(\d+)\s*KT", re.IGNORECASE)
 _TOKYO_ROW = re.compile(r"<tr[^>]*>(.*?)</tr>", re.IGNORECASE | re.DOTALL)
 _TOKYO_CELL = re.compile(r"<td[^>]*>(.*?)</td>", re.IGNORECASE | re.DOTALL)
 _TOKYO_TEXT = re.compile(r"""href\s*=\s*["']([^"']*_Text\.html)["']""", re.IGNORECASE)
+_WASHINGTON_VOLCANO = re.compile(r"""href\s*=\s*["'](volcanoes/[A-Za-z0-9_-]+\.html)["']""", re.IGNORECASE)
 COMPASS = {d: i * 22.5 for i, d in enumerate(
     ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW"]
 )}
@@ -217,6 +223,18 @@ def tokyo_latest(page: str, now: datetime, max_fetch: int = TOKYO_MAX_FETCH) -> 
         seen.add(volcano)
         url = safe_url(urljoin(TOKYO_BASE, html_lib.unescape(link.group(1))))
         if url:
+            urls.append(url)
+        if len(urls) >= max_fetch:
+            break
+    return urls
+
+
+def washington_pages(page: str, max_fetch: int = WASHINGTON_MAX_FETCH) -> list[str]:
+    """Volcano pages of the Washington list (each holds the most recent advisory), newest first."""
+    urls: list[str] = []
+    for href in _WASHINGTON_VOLCANO.findall(page):
+        url = safe_url(urljoin(WASHINGTON_BASE, html_lib.unescape(href)))
+        if url and url not in urls:
             urls.append(url)
         if len(urls) >= max_fetch:
             break

@@ -99,6 +99,70 @@ TOKYO_LIST = """
 </tbody></table>
 """
 
+# parts of www.vmgd.gov.vu/geohazards/volcanoes, state of 10 December 2026
+VMGD = """
+<nav><a href="/geohazards/volcanoes/yasur">Yasur</a></nav>
+<a class="px-5 py-4 rounded flex items-center gap-3 border" href="/geohazards/volcanoes/yasur"><div class="flex-1"><h3 class="font-semibold">Yasur, Tanna</h3><p class="mt-1 text-gray-500">Aerial</p></div><div class="flex items-center gap-3"><div class="rounded-full w-7 h-7"><span class="font-bold mt-0.5">2</span></div></div><svg viewBox="0 0 20 20"><path d="M8"></path></svg></a>
+<a class="px-5 py-4 rounded flex items-center gap-3 border" href="/geohazards/volcanoes/manaro-voui"><div class="flex-1"><h3 class="font-semibold">Manaro Voui, Ambae</h3><p class="mt-1 text-gray-500">Aerial</p></div><div class="flex items-center gap-3"><div class="rounded-full w-7 h-7"><span class="font-bold mt-0.5">3</span></div></div></a>
+<a class="px-5 py-4 rounded flex items-center gap-3 border" href="/geohazards/volcanoes/east-epi"><div class="flex-1"><h3 class="font-semibold">East Epi</h3><p class="mt-1 text-gray-500">Submarine</p></div><div class="flex items-center gap-3"><div class="rounded-full w-7 h-7"><span class="font-bold mt-0.5">1</span></div></div></a>
+"""
+
+# Washington VAAC list and a volcano page, state of 10 December 2026
+WASHINGTON_LIST = """
+<div align="right" class="column">
+<a href="volcanoes/REVENTADOR.html">REVENTADOR ECUADOR</a><br>
+<a href="volcanoes/PURACE.html">PURACE COLOMBIA</a><br>
+<a href="volcanoes/FUEGO.html">FUEGO GUATEMALA</a><br>
+<a href="volcanoes/REVENTADOR.html">REVENTADOR ECUADOR</a><br>
+</div>
+"""
+WASHINGTON_PAGE = """<h3>Most Recent Advisory:</h3><PRE>
+FVXX21 KNES 101006
+VA ADVISORY
+DTG: 20261210/1006Z
+VAAC: WASHINGTON
+VOLCANO: REVENTADOR 352010
+PSN: S0004 W07739
+AREA: ECUADOR
+SOURCE ELEV: 11686 FT AMSL
+ADVISORY NR: 2026/1316
+INFO SOURCE: GOES-19. WEBCAM. NWP MODELS.
+ERUPTION DETAILS: ONGOING VA EM
+OBS VA DTG: 10/0930Z
+OBS VA CLD: SFC/FL170 S0000 W07804 - S0004 W07739 - S0012 W07745 - S0007 W07812 - S0000 W07804 MOV W 10KT
+FCST VA CLD +6 HR: 10/1530Z SFC/FL170 S0000 W07820 - S0004 W07739 - S0015 W07750 - S0010 W07830
+FCST VA CLD +12 HR: 10/2130Z SFC/FL170 S0000 W07830 - S0004 W07739 - S0018 W07755 - S0012 W07840
+FCST VA CLD +18 HR: 11/0330Z SFC/FL170 S0000 W07840 - S0004 W07739 - S0020 W07800 - S0015 W07850
+RMK: VA EMISSIONS CONTINUE.
+NXT ADVISORY: WILL BE ISSUED BY 20261210/1600Z
+</PRE>"""
+
+
+def test_vmgd():
+    rows = {r["name"]: r for r in regional.parse_vmgd(VMGD)}
+    assert set(rows) == {"Yasur", "Manaro Voui", "East Epi"}
+    assert rows["Manaro Voui"]["level"] == 3 and rows["Manaro Voui"]["alert"] == "Volcanic Alert Level 3: minor eruption"
+    assert rows["Yasur"]["level"] == 2 and rows["Yasur"]["lat"] == -19.532
+    assert rows["Yasur"]["url"] == "https://www.vmgd.gov.vu/geohazards/volcanoes/yasur"
+    assert rows["East Epi"]["level"] == 2 and rows["East Epi"]["country"] == "Vanuatu"
+
+
+def test_washington():
+    urls = vaac.washington_pages(WASHINGTON_LIST)
+    assert urls == [
+        "https://www.ospo.noaa.gov/products/atmosphere/vaac/volcanoes/REVENTADOR.html",
+        "https://www.ospo.noaa.gov/products/atmosphere/vaac/volcanoes/PURACE.html",
+        "https://www.ospo.noaa.gov/products/atmosphere/vaac/volcanoes/FUEGO.html",
+    ]
+    advs = vaac.parse_advisory_page(WASHINGTON_PAGE, urls[0])
+    assert len(advs) == 1
+    a = advs[0]
+    assert a["volcano"] == "Reventador" and a["vaac"] == "Washington" and a["number"] == 352010
+    assert a["lon"] < -77 and a["lat"] < 0
+    assert [f["hours"] for f in a["forecast"]] == [6, 12, 18]
+    assert a["forecast"][2]["time"] == "2026-12-11T03:30:00+00:00"
+    assert a["obs"][0]["top_m"] == 5182
+
 
 def test_geonet():
     rows = regional.parse_geonet(GEONET)

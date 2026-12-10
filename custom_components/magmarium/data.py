@@ -8,11 +8,17 @@ import gzip
 import json
 import logging
 from pathlib import Path
+import socket
+import ssl
 import time
 from typing import Any
 from urllib.parse import urlsplit
 
 import aiohttp
+import certifi
+from cryptography import x509
+from cryptography.hazmat.primitives import serialization
+from cryptography.x509.oid import AuthorityInformationAccessOID, ExtensionOID
 
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import issue_registry as ir
@@ -138,14 +144,16 @@ from .hazards import (
     thermal_summary,
 )
 from .model import build_history, build_volcanoes
-from .regional import GEONET_VAL_URL, PHIVOLCS_URL, parse_geonet, parse_phivolcs
+from .regional import GEONET_VAL_URL, PHIVOLCS_URL, VMGD_URL, parse_geonet, parse_phivolcs, parse_vmgd
 from .vaac import (
     DARWIN_URL,
     TOKYO_LIST_URL,
     VAAC_MAX_AGE_HOURS,
+    WASHINGTON_LIST_URL,
     current_advisories,
     parse_advisory_page,
     tokyo_latest,
+    washington_pages,
 )
 from .parsing import haversine_km, parse_gvp_catalog, parse_gvp_weekly, parse_level_page, parse_vona_list
 from .wind import build_url as wind_url, parse_response as parse_wind, points_key, wind_for, wind_points
@@ -154,6 +162,13 @@ _LOGGER = logging.getLogger(__name__)
 
 DNS_RETRIES = 2
 DNS_RETRY_SECONDS = 8
+
+
+def _missing_issuer(err: BaseException) -> bool:
+    """True when the server certificate could not be verified because its issuer is unknown
+    (the server does not send its intermediate certificate)."""
+    text = str(err).lower()
+    return "unable to get local issuer certificate" in text or "unable to verify the first certificate" in text
 
 
 def _is_dns_error(err: BaseException) -> bool:
@@ -191,6 +206,7 @@ FEEDS = {
     "jma": (SOURCE_OFFICIAL, OFFICIAL_MINUTES),
     "geonet": (SOURCE_OFFICIAL, OFFICIAL_MINUTES),
     "phivolcs": (SOURCE_OFFICIAL, OFFICIAL_MINUTES),
+    "vmgd": (SOURCE_OFFICIAL, OFFICIAL_MINUTES),
     "dpc": (SOURCE_ITALY, DPC_MINUTES),
     "ingv_vona": (SOURCE_ITALY, INGV_VONA_MINUTES),
     "ingv_quakes": (SOURCE_ITALY, INGV_QUAKE_MINUTES),
@@ -208,7 +224,7 @@ FEEDS = {
 }
 # feeds read in the main loop, in this order
 MAIN_FEEDS = (
-    "catalog", "wiki", "magma_levels", "magma_vona", "gvp_weekly", "usgs", "imo", "jma", "geonet", "phivolcs",
+    "catalog", "wiki", "magma_levels", "magma_vona", "gvp_weekly", "usgs", "imo", "jma", "geonet", "phivolcs", "vmgd",
     "dpc", "ingv_vona", "sigmet", "vaac", "quakes", "ingv_quakes", "cams", "ingv_cams", "tsunami", "thermal", "fires",
     "so2",
 )
@@ -236,6 +252,8 @@ class MagmariumData:
         self.fire_radius_km = max(0.0, float(fire_radius_km or 0))
         self._store: Store = Store(hass, STORAGE_VERSION, STORAGE_KEY)
         self._lock = asyncio.Lock()
+        # SSL contexts for hosts that do not send their intermediate certificate
+        self._aia: dict[str, ssl.SSLContext] = {}
         self.catalog: list[list[Any]] = []
         self.levels: list[dict[str, Any]] = []
         self.vonas: list[dict[str, Any]] = []
@@ -369,23 +387,80 @@ class MagmariumData:
             st["failing_since"] = now
         _LOGGER.warning("Magmarium feed %s failed, next attempt in %s minutes: %s", feed, BACKOFF_MINUTES, err)
 
-    async def _get(self, url: str, binary: bool = False) -> Any:
+    async def _aia_context(self, host: str) -> ssl.SSLContext:
+        """SSL context for a server that does not send its intermediate certificate.
+
+        Browsers fetch the missing intermediate from the "CA Issuers" address in the server
+        certificate (AIA); this does the same. The server certificate is read once without
+        verification only to find that address; the connection itself is verified as usual,
+        against the normal trusted roots plus the downloaded intermediate."""
+        if host in self._aia:
+            return self._aia[host]
+
+        def _leaf() -> bytes:
+            probe = ssl.create_default_context()
+            probe.check_hostname = False
+            probe.verify_mode = ssl.CERT_NONE
+            with socket.create_connection((host, 443), timeout=20) as sock:
+                with probe.wrap_socket(sock, server_hostname=host) as tls:
+                    return tls.getpeercert(binary_form=True) or b""
+
+        try:
+            der = await self.hass.async_add_executor_job(_leaf)
+            cert = x509.load_der_x509_certificate(der)
+            aia = cert.extensions.get_extension_for_oid(ExtensionOID.AUTHORITY_INFORMATION_ACCESS).value
+            issuers = [
+                d.access_location.value for d in aia
+                if d.access_method == AuthorityInformationAccessOID.CA_ISSUERS
+            ]
+        except (OSError, ValueError, x509.ExtensionNotFound) as err:
+            raise FeedError(f"certificate chain of {host} incomplete and not repairable: {err}") from err
+        if not issuers:
+            raise FeedError(f"certificate chain of {host} incomplete, no issuer address")
+        raw = await self._get(issuers[0], binary=True, aia=False)
+        try:
+            inter = x509.load_der_x509_certificate(raw)
+        except ValueError:
+            inter = x509.load_pem_x509_certificate(raw)
+        pem = inter.public_bytes(serialization.Encoding.PEM).decode()
+
+        def _context() -> ssl.SSLContext:
+            ctx = ssl.create_default_context(cafile=certifi.where())
+            ctx.load_verify_locations(cadata=pem)
+            return ctx
+
+        ctx = await self.hass.async_add_executor_job(_context)
+        self._aia[host] = ctx
+        _LOGGER.debug("Magmarium: %s sends no intermediate certificate, using %s", host, inter.subject.rfc4514_string())
+        return ctx
+
+    async def _get(self, url: str, binary: bool = False, aia: bool = True) -> Any:
         """GET a feed. A DNS lookup that times out is tried again after a short pause:
         the first answer from a far away name server often arrives only after the
         resolver gave up, and the second lookup then comes from the cache."""
         session = async_get_clientsession(self.hass)
-        for attempt in range(DNS_RETRIES + 1):
+        host = urlsplit(url).hostname or ""
+        for attempt in range(DNS_RETRIES + 2):
             try:
+                kwargs: dict[str, Any] = {}
+                if host in self._aia:
+                    kwargs["ssl"] = self._aia[host]
                 async with session.get(
                     url,
                     timeout=HTTP_TIMEOUT,
                     headers={"User-Agent": USER_AGENT, "Accept-Language": "en"},
+                    **kwargs,
                 ) as resp:
                     if resp.status == 204:
                         return b"" if binary else ""
                     if resp.status != 200:
                         raise FeedError(f"HTTP {resp.status}")
                     return await (resp.read() if binary else resp.text())
+            except aiohttp.ClientConnectorCertificateError as err:
+                if aia and host and host not in self._aia and _missing_issuer(err):
+                    await self._aia_context(host)
+                    continue
+                raise FeedError(self._mask(str(err)) or err.__class__.__name__) from err
             except (aiohttp.ClientError, asyncio.TimeoutError) as err:
                 if attempt < DNS_RETRIES and _is_dns_error(err):
                     _LOGGER.debug(
@@ -493,6 +568,12 @@ class MagmariumData:
             if not rows:
                 raise FeedError("no alert levels found on the PHIVOLCS Volcano Status page")
             self.official["phivolcs"] = rows
+        elif feed == "vmgd":
+            page = await self._get(VMGD_URL)
+            rows = await self.hass.async_add_executor_job(parse_vmgd, page)
+            if not rows:
+                raise FeedError("no alert levels found on the VMGD volcano page")
+            self.official["vmgd"] = rows
         elif feed == "vaac":
             await self._refresh_vaac()
         elif feed == "so2":
@@ -536,7 +617,7 @@ class MagmariumData:
             await self._refresh_fires()
 
     async def _refresh_vaac(self) -> None:
-        """Tokyo and Darwin VAAC; one failing centre keeps the advisories of the other."""
+        """Tokyo, Darwin and Washington VAAC; a failing centre keeps the advisories of the others."""
         now = datetime.now(timezone.utc)
         found: list[dict[str, Any]] = []
         errors: list[str] = []
@@ -553,7 +634,15 @@ class MagmariumData:
             found.extend(await self.hass.async_add_executor_job(parse_advisory_page, page, DARWIN_URL))
         except FeedError as err:
             errors.append(f"Darwin: {err}")
-        if len(errors) == 2:
+        try:
+            page = await self._get(WASHINGTON_LIST_URL)
+            urls = await self.hass.async_add_executor_job(washington_pages, page)
+            for url in urls:
+                text = await self._get(url)
+                found.extend(await self.hass.async_add_executor_job(parse_advisory_page, text, url))
+        except FeedError as err:
+            errors.append(f"Washington: {err}")
+        if len(errors) == 3:
             raise FeedError("; ".join(errors))
         if errors:
             _LOGGER.debug("Magmarium VAAC: %s", "; ".join(errors))
@@ -880,7 +969,7 @@ class MagmariumData:
         now_iso = now.isoformat()
         official: list[dict[str, Any]] = []
         if SOURCE_OFFICIAL in self.sources:
-            for key in ("usgs", "imo", "jma", "geonet", "phivolcs"):
+            for key in ("usgs", "imo", "jma", "geonet", "phivolcs", "vmgd"):
                 official.extend(self.official.get(key) or [])
         if SOURCE_ITALY in self.sources:
             for key in ("dpc", "ingv"):

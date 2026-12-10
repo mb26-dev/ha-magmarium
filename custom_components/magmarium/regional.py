@@ -3,6 +3,8 @@
 - GeoNet (GNS Science, New Zealand): Volcanic Alert Levels 0 to 5 and the aviation colour code
 - PHIVOLCS (Philippine Institute of Volcanology and Seismology): alert levels 0 to 5
   from the Volcano Status page, with the newest English bulletin per volcano
+- VMGD (Vanuatu Meteorology and Geo-hazards Department): Volcanic Alert Levels 0 to 5
+  from the Volcano Alerts Level Summary page
 """
 
 from __future__ import annotations
@@ -20,6 +22,8 @@ GEONET_VAL_URL = "https://api.geonet.org.nz/volcano/val"
 GEONET_VOLCANO_PAGE = "https://www.geonet.org.nz/volcano/{id}"
 PHIVOLCS_URL = "https://wovodat.phivolcs.dost.gov.ph/bulletin/list-of-bulletin"
 PHIVOLCS_BASE = "https://wovodat.phivolcs.dost.gov.ph/"
+VMGD_URL = "https://www.vmgd.gov.vu/geohazards/volcanoes"
+VMGD_BASE = "https://www.vmgd.gov.vu/"
 
 COLOR_LEVEL = {"GREEN": 1, "YELLOW": 2, "ORANGE": 3, "RED": 4}
 
@@ -56,7 +60,35 @@ PHIVOLCS_VOLCANOES = {
     "hvo": ("Hibok-Hibok", 9.203, 124.671),
 }
 
+# Vanuatu Volcanic Alert Level: 0 normal, 1 minor unrest, 2 major unrest, 3 minor eruption,
+# 4 moderate eruption, 5 major eruption
+VMGD_LEVEL = {0: 1, 1: 2, 2: 2, 3: 3, 4: 4, 5: 4}
+VMGD_TEXT = {
+    0: "normal",
+    1: "minor unrest",
+    2: "major unrest",
+    3: "minor eruption",
+    4: "moderate eruption",
+    5: "major eruption",
+}
+# volcano page slug: summit position (the page itself has none)
+VMGD_VOLCANOES = {
+    "east-epi": (-16.80, 168.37),
+    "yasur": (-19.532, 169.447),
+    "lopevi": (-16.507, 168.346),
+    "benbow-and-marum": (-16.25, 168.12),
+    "manaro-voui": (-15.389, 167.835),
+    "mount-garet": (-14.27, 167.50),
+    "suretamatai": (-13.80, 167.47),
+}
+
 _TAG = re.compile(r"<[^>]+>")
+_VMGD_ITEM = re.compile(
+    r"""href\s*=\s*["']/geohazards/volcanoes/([a-z0-9-]+)["'][^>]*>(.*?)</a>""",
+    re.IGNORECASE | re.DOTALL,
+)
+_VMGD_NAME = re.compile(r"<h3[^>]*>(.*?)</h3>", re.IGNORECASE | re.DOTALL)
+_VMGD_LEVEL = re.compile(r"<span[^>]*font-bold[^>]*>\s*(\d)\s*</span>", re.IGNORECASE)
 _SCROLL = re.compile(
     r"""class\s*=\s*["']([a-z]{2,4})-scroll-level[^"']*["'][^>]*>(.*?)</span>""",
     re.IGNORECASE | re.DOTALL,
@@ -160,5 +192,43 @@ def parse_phivolcs(page: str) -> list[dict[str, Any]]:
             "alert": f"PHIVOLCS Alert Level {val}: {PHIVOLCS_TEXT[val]}",
             "time": None,
             "url": bulletins.get(code, PHIVOLCS_URL),
+        })
+    return out
+
+
+# --------------------------------------------------------------------------- VMGD (Vanuatu)
+
+
+def parse_vmgd(page: str) -> list[dict[str, Any]]:
+    """Volcanic Alert Levels of the Vanuatu volcanoes from the VMGD summary page."""
+    out: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    for slug, inner in _VMGD_ITEM.findall(page):
+        slug = slug.lower()
+        name_m = _VMGD_NAME.search(inner)
+        level_m = _VMGD_LEVEL.search(inner)
+        if not name_m or not level_m or slug in seen:
+            continue
+        val = int(level_m.group(1))
+        if val not in VMGD_LEVEL:
+            continue
+        # "Yasur, Tanna": volcano, island
+        full = _text(name_m.group(1))
+        name = full.split(",")[0].strip()
+        if not name:
+            continue
+        seen.add(slug)
+        pos = VMGD_VOLCANOES.get(slug)
+        out.append({
+            "source": "vmgd",
+            "name": name,
+            "country": "Vanuatu",
+            "lat": pos[0] if pos else None,
+            "lon": pos[1] if pos else None,
+            "level": VMGD_LEVEL[val],
+            "color": None,
+            "alert": f"Volcanic Alert Level {val}: {VMGD_TEXT[val]}",
+            "time": None,
+            "url": safe_url(urljoin(VMGD_BASE, f"geohazards/volcanoes/{slug}")) or VMGD_URL,
         })
     return out

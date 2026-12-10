@@ -1,0 +1,160 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Magmarium",
+        "description": "Volcans actifs sur un globe vivant. Choisissez les sources de données et, si vous le souhaitez, les volcans à suivre (séparés par des virgules, p. ex. Semeru, Merapi, Krakatau). Chaque volcan suivi a son propre capteur.",
+        "data": {
+          "sources": "Sources de données",
+          "watched_volcanoes": "Volcans à suivre",
+          "places": "Lieux à surveiller pour les cendres",
+          "ash_radius_km": "Rayon d'alerte cendres",
+          "firms_map_key": "Clé de carte NASA FIRMS (facultatif)",
+          "fire_radius_km": "Rayon des feux de forêt autour du domicile"
+        },
+        "data_description": {
+          "sources": "MAGMA Indonesia: niveaux d'alerte officiels et avis VONA (nuages de cendres) pour l'Indonésie. Rapport hebdomadaire : activité mondiale (Smithsonian / USGS). Niveaux d'alerte officiels: USGS (US), Icelandic Met Office, JMA (Japan), GeoNet (NZ), PHIVOLCS, VMGD (Vanuatu). Cendres pour l'aviation: SIGMET + VAAC (Tokyo, Darwin, Washington), prévisions à 6, 12 et 18 heures. Séismes: USGS. Alertes tsunami: NOAA (PTWC, NTWC), BMKG InaTEWS. Italie: Protezione Civile, INGV (VONA, séismes). Dioxyde de soufre: NASA SO2 (OMPS, NOAA-20).",
+          "watched_volcanoes": "Noms tels qu'utilisés par les sources, p. ex. Semeru, Merapi, Anak Krakatau, Lewotobi, Etna.",
+          "places": "Zones comme Maison ou vos aéroports. Chacune a un capteur binaire qui s'active lorsqu'un nuage de cendres, une zone de cendres officielle (SIGMET ou prévision VAAC) ou une trajectoire simulée entre dans le rayon.",
+          "ash_radius_km": "Distance autour de chaque lieu, en km.",
+          "firms_map_key": "Clé gratuite sur firms.modaps.eosdis.nasa.gov/api/map_key. Avec elle, Magmarium affiche les points chauds satellitaires (anomalies thermiques, VIIRS) aux sommets des volcans actifs. Laissez vide pour désactiver.",
+          "fire_radius_km": "Les feux à cette distance de votre domicile sont affichés sur le globe et comptés par le capteur Feux de forêt (clé FIRMS requise). 0 les désactive, 20000 couvre le monde entier."
+        }
+      }
+    },
+    "error": {
+      "no_sources": "Sélectionnez au moins une source de données."
+    },
+    "abort": {
+      "already_configured": "Magmarium est déjà configuré.",
+      "single_instance_allowed": "Magmarium est déjà configuré."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Magmarium",
+        "data": {
+          "sources": "Sources de données",
+          "watched_volcanoes": "Volcans à suivre",
+          "places": "Lieux à surveiller pour les cendres",
+          "ash_radius_km": "Rayon d'alerte cendres",
+          "firms_map_key": "Clé de carte NASA FIRMS (facultatif)",
+          "fire_radius_km": "Rayon des feux de forêt autour du domicile"
+        },
+        "data_description": {
+          "watched_volcanoes": "Séparés par des virgules, p. ex. Semeru, Merapi, Krakatau. Chacun a son propre capteur.",
+          "places": "Zones comme Maison ou vos aéroports. Chacune a un capteur binaire qui s'active lorsqu'un nuage de cendres, une zone de cendres officielle (SIGMET ou prévision VAAC) ou une trajectoire simulée entre dans le rayon.",
+          "ash_radius_km": "Distance autour de chaque lieu, en km.",
+          "firms_map_key": "Clé gratuite sur firms.modaps.eosdis.nasa.gov/api/map_key. Avec elle, Magmarium affiche les points chauds satellitaires (anomalies thermiques, VIIRS) aux sommets des volcans actifs. Laissez vide pour désactiver.",
+          "fire_radius_km": "Les feux à cette distance de votre domicile sont affichés sur le globe et comptés par le capteur Feux de forêt (clé FIRMS requise). 0 les désactive, 20000 couvre le monde entier."
+        }
+      }
+    },
+    "error": {
+      "no_sources": "Sélectionnez au moins une source de données."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "elevated": {
+        "name": "Volcans en alerte"
+      },
+      "erupting": {
+        "name": "Volcans en éruption"
+      },
+      "ash_clouds": {
+        "name": "Nuages de cendres"
+      },
+      "nearest": {
+        "name": "Volcan actif le plus proche"
+      },
+      "latest_vona": {
+        "name": "Dernier VONA"
+      },
+      "status": {
+        "name": "Sources de données",
+        "state": {
+          "ok": "OK",
+          "degraded": "Dégradé",
+          "waiting": "En attente"
+        }
+      },
+      "volcano": {
+        "name": "{volcano}",
+        "state": {
+          "unknown": "Inconnu",
+          "normal": "Normal",
+          "advisory": "Vigilance",
+          "watch": "Pré-alerte",
+          "warning": "Alerte"
+        }
+      },
+      "sigmets": {
+        "name": "SIGMET cendres"
+      },
+      "volcanic_quakes": {
+        "name": "Séismes près des volcans"
+      },
+      "tsunami": {
+        "name": "Alertes tsunami"
+      },
+      "thermal": {
+        "name": "Anomalies thermiques"
+      },
+      "wildfires": {
+        "name": "Feux de forêt"
+      },
+      "quakes_near_home": {
+        "name": "Séismes près du domicile"
+      }
+    },
+    "binary_sensor": {
+      "ash_near": {
+        "name": "Cendres près de {place}"
+      }
+    },
+    "event": {
+      "volcano_activity": {
+        "name": "Activité volcanique",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "level_raised": "Niveau d'alerte relevé",
+              "level_lowered": "Niveau d'alerte abaissé",
+              "eruption": "Éruption",
+              "ash_cloud": "Nuage de cendres",
+              "vona": "Nouveau VONA"
+            }
+          }
+        }
+      },
+      "strong_earthquake": {
+        "name": "Fort séisme près du domicile",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "earthquake": "Séisme"
+            }
+          }
+        }
+      },
+      "tsunami_bulletin": {
+        "name": "Bulletin tsunami",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "tsunami": "Bulletin tsunami"
+            }
+          }
+        }
+      }
+    }
+  },
+  "issues": {
+    "source_down": {
+      "title": "{source} est injoignable",
+      "description": "Magmarium n'a pas pu charger les données de {source} depuis plus de {hours} heures. Les dernières données connues restent affichées. Rien à faire si la source est seulement indisponible temporairement ; l'avertissement disparaît de lui-même dès que la source répond à nouveau."
+    }
+  }
+}

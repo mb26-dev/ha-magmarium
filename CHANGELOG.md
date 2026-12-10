@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.3b2 - 2026-12-10
+
+- **Vanuatu from VMGD:** the Volcanic Alert Levels (0 to 5) of Yasur, Ambrym (Benbow and Marum), Ambae (Manaro Voui), Lopevi, Gaua, Vanua Lava and East Epi, linked to the VMGD volcano pages
+- **Washington VAAC:** ash advisories with forecasts now also for Mexico, Central America, the Caribbean and the Andes (Popocatépetl, Fuego, Santa María, Reventador, Sangay, Puracé ...)
+- **Ten more languages** for the settings, sensors, events and repair notices: Indonesian, Japanese, Spanish, Italian, Icelandic, French, Portuguese, Russian, Greek and Thai
+- Fix: PHIVOLCS could not be read because its server does not send the intermediate certificate. Magmarium now fetches the missing certificate from the address in the server certificate, as browsers do; the connection is still fully verified
+
 ## 0.2.3b1 - 2026-12-10
 
 - **New Zealand from GeoNet:** the Volcanic Alert Levels (0 to 5) and aviation colour codes of Whakaari/White Island, Ruapehu, Taupō, Tongariro and the other New Zealand volcanoes, linked to their GeoNet pages

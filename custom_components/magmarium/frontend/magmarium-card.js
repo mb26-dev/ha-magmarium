@@ -8,7 +8,7 @@ import { LEVEL_COLORS, rgba, drawVolcano, drawPulse, AshPlume, Ejecta } from "./
 import { defineMapCards } from "./magmarium-maps.js";
 import { ecoMode, setEco, reportSlow, onEcoChange, storedEco, perf } from "./magmarium-perf.js";
 
-const VERSION = "0.2.3b1";
+const VERSION = "0.2.3b2";
 const LEVEL_NAMES = { 0: "Unknown", 1: "Normal", 2: "Advisory", 3: "Watch", 4: "Warning" };
 const FILTERS = [
   ["all", "All"],
@@ -95,6 +95,7 @@ const OFFICIAL_NAMES = {
   ingv: "INGV Etna Observatory",
   geonet: "GeoNet (GNS Science)",
   phivolcs: "PHIVOLCS",
+  vmgd: "VMGD Vanuatu",
 };
 /** every official statement of a volcano (Italy has two: Civil Protection and the INGV VONA) */
 const officialsOf = (v) => (v.officials && v.officials.length ? v.officials : v.official ? [v.official] : []);
@@ -961,7 +962,7 @@ class MagmariumCard extends HTMLElement {
     const bad = Object.entries(src).filter(([k, s]) => s.enabled && s.error && k !== "catalog");
     const updated = this._data?.updated ? rel(new Date(this._data.updated * 1000).toISOString()) : "";
     if (bad.length) {
-      const FEED_NAMES = { wind: "Wind data", usgs: "USGS", imo: "IMO", jma: "JMA", dpc: "Protezione Civile", ingv_vona: "INGV VONA", ingv_quakes: "INGV earthquakes", ingv_cams: "INGV cameras", geonet: "GeoNet", phivolcs: "PHIVOLCS", vaac: "VAAC", so2: "NASA SO2", sigmet: "SIGMETs", quakes: "Earthquakes", wiki: "Wikipedia", cams: "Cameras", tsunami: "Tsunami", thermal: "NASA FIRMS", fires: "Wildfires" };
+      const FEED_NAMES = { wind: "Wind data", usgs: "USGS", imo: "IMO", jma: "JMA", dpc: "Protezione Civile", ingv_vona: "INGV VONA", ingv_quakes: "INGV earthquakes", ingv_cams: "INGV cameras", geonet: "GeoNet", phivolcs: "PHIVOLCS", vmgd: "VMGD", vaac: "VAAC", so2: "NASA SO2", sigmet: "SIGMETs", quakes: "Earthquakes", wiki: "Wikipedia", cams: "Cameras", tsunami: "Tsunami", thermal: "NASA FIRMS", fires: "Wildfires" };
       const names = bad.map(([k]) => (k.startsWith("magma") ? "MAGMA" : FEED_NAMES[k] || "Weekly report"));
       this._legendSt.textContent = `${[...new Set(names)].join(", ")} not reachable · last data shown`;
       this._legendSt.classList.add("bad");

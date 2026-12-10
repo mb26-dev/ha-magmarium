@@ -1,0 +1,160 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Magmarium",
+        "description": "生きている地球儀の上の活火山。データソースと、必要に応じて監視する火山を選んでください（カンマ区切り、例: Semeru, Merapi, Krakatau）。監視する火山ごとにセンサーが作成されます。",
+        "data": {
+          "sources": "データソース",
+          "watched_volcanoes": "監視する火山",
+          "places": "降灰を監視する場所",
+          "ash_radius_km": "降灰警告の半径",
+          "firms_map_key": "NASA FIRMS マップキー（任意）",
+          "fire_radius_km": "自宅周辺の山火事の半径"
+        },
+        "data_description": {
+          "sources": "MAGMA Indonesia: インドネシアの公式噴火警戒レベルと VONA（噴煙）. 週報: 世界の火山活動（Smithsonian / USGS）. 公式警戒レベル: USGS (US), Icelandic Met Office, JMA (Japan), GeoNet (NZ), PHIVOLCS, VMGD (Vanuatu). 航空向けの火山灰: SIGMET + VAAC (Tokyo, Darwin, Washington), 6・12・18 時間予報. 地震: USGS. 津波警報: NOAA (PTWC, NTWC), BMKG InaTEWS. イタリア: Protezione Civile, INGV (VONA, 地震). 二酸化硫黄: NASA SO2 (OMPS, NOAA-20).",
+          "watched_volcanoes": "ソースで使われている名前。例: Semeru, Merapi, Anak Krakatau, Lewotobi, Etna。",
+          "places": "自宅や空港などのゾーン。噴煙、公式の降灰域（SIGMET または VAAC 予報）、またはシミュレーションの漂流経路が半径内に入るとオンになるバイナリセンサーが作成されます。",
+          "ash_radius_km": "各場所の周囲の距離（km）。",
+          "firms_map_key": "firms.modaps.eosdis.nasa.gov/api/map_key で取得できる無料キー。設定すると活火山の山頂の衛星ホットスポット（熱異常、VIIRS）を表示します。空欄でオフ。",
+          "fire_radius_km": "自宅からこの距離内の山火事を地球儀に表示し、山火事センサーで数えます（FIRMS キーが必要）。0 でオフ、20000 で全世界。"
+        }
+      }
+    },
+    "error": {
+      "no_sources": "データソースを少なくとも 1 つ選択してください。"
+    },
+    "abort": {
+      "already_configured": "Magmarium はすでに設定されています。",
+      "single_instance_allowed": "Magmarium はすでに設定されています。"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Magmarium",
+        "data": {
+          "sources": "データソース",
+          "watched_volcanoes": "監視する火山",
+          "places": "降灰を監視する場所",
+          "ash_radius_km": "降灰警告の半径",
+          "firms_map_key": "NASA FIRMS マップキー（任意）",
+          "fire_radius_km": "自宅周辺の山火事の半径"
+        },
+        "data_description": {
+          "watched_volcanoes": "カンマ区切り。例: Semeru, Merapi, Krakatau。それぞれにセンサーが作成されます。",
+          "places": "自宅や空港などのゾーン。噴煙、公式の降灰域（SIGMET または VAAC 予報）、またはシミュレーションの漂流経路が半径内に入るとオンになるバイナリセンサーが作成されます。",
+          "ash_radius_km": "各場所の周囲の距離（km）。",
+          "firms_map_key": "firms.modaps.eosdis.nasa.gov/api/map_key で取得できる無料キー。設定すると活火山の山頂の衛星ホットスポット（熱異常、VIIRS）を表示します。空欄でオフ。",
+          "fire_radius_km": "自宅からこの距離内の山火事を地球儀に表示し、山火事センサーで数えます（FIRMS キーが必要）。0 でオフ、20000 で全世界。"
+        }
+      }
+    },
+    "error": {
+      "no_sources": "データソースを少なくとも 1 つ選択してください。"
+    }
+  },
+  "entity": {
+    "sensor": {
+      "elevated": {
+        "name": "警戒レベルが上がっている火山"
+      },
+      "erupting": {
+        "name": "噴火中の火山"
+      },
+      "ash_clouds": {
+        "name": "噴煙"
+      },
+      "nearest": {
+        "name": "最寄りの活火山"
+      },
+      "latest_vona": {
+        "name": "最新の VONA"
+      },
+      "status": {
+        "name": "データソース",
+        "state": {
+          "ok": "正常",
+          "degraded": "一部不調",
+          "waiting": "待機中"
+        }
+      },
+      "volcano": {
+        "name": "{volcano}",
+        "state": {
+          "unknown": "不明",
+          "normal": "平常",
+          "advisory": "注意",
+          "watch": "警戒",
+          "warning": "特別警報"
+        }
+      },
+      "sigmets": {
+        "name": "火山灰 SIGMET"
+      },
+      "volcanic_quakes": {
+        "name": "火山付近の地震"
+      },
+      "tsunami": {
+        "name": "津波警報"
+      },
+      "thermal": {
+        "name": "熱異常"
+      },
+      "wildfires": {
+        "name": "山火事"
+      },
+      "quakes_near_home": {
+        "name": "自宅付近の地震"
+      }
+    },
+    "binary_sensor": {
+      "ash_near": {
+        "name": "{place} 付近の火山灰"
+      }
+    },
+    "event": {
+      "volcano_activity": {
+        "name": "火山活動",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "level_raised": "警戒レベル引き上げ",
+              "level_lowered": "警戒レベル引き下げ",
+              "eruption": "噴火",
+              "ash_cloud": "噴煙",
+              "vona": "新しい VONA"
+            }
+          }
+        }
+      },
+      "strong_earthquake": {
+        "name": "自宅付近の強い地震",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "earthquake": "地震"
+            }
+          }
+        }
+      },
+      "tsunami_bulletin": {
+        "name": "津波情報",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "tsunami": "津波情報"
+            }
+          }
+        }
+      }
+    }
+  },
+  "issues": {
+    "source_down": {
+      "title": "{source} に接続できません",
+      "description": "Magmarium は {hours} 時間以上 {source} からデータを取得できていません。最後に取得したデータは引き続き表示されます。一時的な障害であれば対応は不要です。ソースが再び応答するとこの通知は自動的に消えます。"
+    }
+  }
+}

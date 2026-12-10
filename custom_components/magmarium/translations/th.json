@@ -1,0 +1,160 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Magmarium",
+        "description": "ภูเขาไฟที่ยังคุกรุ่นบนลูกโลกที่มีชีวิต เลือกแหล่งข้อมูล และถ้าต้องการ เลือกภูเขาไฟที่จะติดตาม (คั่นด้วยจุลภาค เช่น Semeru, Merapi, Krakatau) ภูเขาไฟที่ติดตามแต่ละลูกจะมีเซนเซอร์ของตัวเอง",
+        "data": {
+          "sources": "แหล่งข้อมูล",
+          "watched_volcanoes": "ภูเขาไฟที่ติดตาม",
+          "places": "สถานที่ที่เฝ้าระวังเถ้าภูเขาไฟ",
+          "ash_radius_km": "รัศมีเตือนเถ้าภูเขาไฟ",
+          "firms_map_key": "คีย์แผนที่ NASA FIRMS (ไม่บังคับ)",
+          "fire_radius_km": "รัศมีไฟป่ารอบบ้าน"
+        },
+        "data_description": {
+          "sources": "MAGMA Indonesia: ระดับการเตือนภัยทางการและประกาศ VONA (กลุ่มเถ้าภูเขาไฟ) ของอินโดนีเซีย. รายงานประจำสัปดาห์: กิจกรรมทั่วโลก (Smithsonian / USGS). ระดับการเตือนภัยทางการ: USGS (US), Icelandic Met Office, JMA (Japan), GeoNet (NZ), PHIVOLCS, VMGD (Vanuatu). เถ้าภูเขาไฟสำหรับการบิน: SIGMET + VAAC (Tokyo, Darwin, Washington), พยากรณ์ 6, 12 และ 18 ชั่วโมง. แผ่นดินไหว: USGS. การเตือนภัยสึนามิ: NOAA (PTWC, NTWC), BMKG InaTEWS. อิตาลี: Protezione Civile, INGV (VONA, แผ่นดินไหว). ซัลเฟอร์ไดออกไซด์: NASA SO2 (OMPS, NOAA-20).",
+          "watched_volcanoes": "ชื่อตามที่ใช้ในแหล่งข้อมูล เช่น Semeru, Merapi, Anak Krakatau, Lewotobi, Etna",
+          "places": "โซน เช่น บ้าน หรือสนามบินของคุณ แต่ละโซนจะมีเซนเซอร์แบบเปิด/ปิดที่เปิดเมื่อกลุ่มเถ้า พื้นที่เถ้าทางการ (SIGMET หรือพยากรณ์ VAAC) หรือเส้นทางลอยจำลองเข้ามาในรัศมี",
+          "ash_radius_km": "ระยะรอบแต่ละสถานที่ หน่วยเป็นกม.",
+          "firms_map_key": "คีย์ฟรีจาก firms.modaps.eosdis.nasa.gov/api/map_key เมื่อใส่แล้ว Magmarium จะแสดงจุดความร้อนจากดาวเทียม (ความผิดปกติทางความร้อน, VIIRS) ที่ยอดภูเขาไฟที่ยังคุกรุ่น เว้นว่างไว้เพื่อปิด",
+          "fire_radius_km": "ไฟป่าภายในระยะนี้จากบ้านของคุณจะแสดงบนลูกโลกและนับโดยเซนเซอร์ไฟป่า (ต้องใช้คีย์ FIRMS) 0 คือปิด 20000 คือทั้งโลก"
+        }
+      }
+    },
+    "error": {
+      "no_sources": "เลือกแหล่งข้อมูลอย่างน้อยหนึ่งแหล่ง"
+    },
+    "abort": {
+      "already_configured": "ตั้งค่า Magmarium ไว้แล้ว",
+      "single_instance_allowed": "ตั้งค่า Magmarium ไว้แล้ว"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Magmarium",
+        "data": {
+          "sources": "แหล่งข้อมูล",
+          "watched_volcanoes": "ภูเขาไฟที่ติดตาม",
+          "places": "สถานที่ที่เฝ้าระวังเถ้าภูเขาไฟ",
+          "ash_radius_km": "รัศมีเตือนเถ้าภูเขาไฟ",
+          "firms_map_key": "คีย์แผนที่ NASA FIRMS (ไม่บังคับ)",
+          "fire_radius_km": "รัศมีไฟป่ารอบบ้าน"
+        },
+        "data_description": {
+          "watched_volcanoes": "คั่นด้วยจุลภาค เช่น Semeru, Merapi, Krakatau แต่ละลูกจะมีเซนเซอร์ของตัวเอง",
+          "places": "โซน เช่น บ้าน หรือสนามบินของคุณ แต่ละโซนจะมีเซนเซอร์แบบเปิด/ปิดที่เปิดเมื่อกลุ่มเถ้า พื้นที่เถ้าทางการ (SIGMET หรือพยากรณ์ VAAC) หรือเส้นทางลอยจำลองเข้ามาในรัศมี",
+          "ash_radius_km": "ระยะรอบแต่ละสถานที่ หน่วยเป็นกม.",
+          "firms_map_key": "คีย์ฟรีจาก firms.modaps.eosdis.nasa.gov/api/map_key เมื่อใส่แล้ว Magmarium จะแสดงจุดความร้อนจากดาวเทียม (ความผิดปกติทางความร้อน, VIIRS) ที่ยอดภูเขาไฟที่ยังคุกรุ่น เว้นว่างไว้เพื่อปิด",
+          "fire_radius_km": "ไฟป่าภายในระยะนี้จากบ้านของคุณจะแสดงบนลูกโลกและนับโดยเซนเซอร์ไฟป่า (ต้องใช้คีย์ FIRMS) 0 คือปิด 20000 คือทั้งโลก"
+        }
+      }
+    },
+    "error": {
+      "no_sources": "เลือกแหล่งข้อมูลอย่างน้อยหนึ่งแหล่ง"
+    }
+  },
+  "entity": {
+    "sensor": {
+      "elevated": {
+        "name": "ภูเขาไฟที่ระดับเตือนภัยสูงขึ้น"
+      },
+      "erupting": {
+        "name": "ภูเขาไฟที่กำลังปะทุ"
+      },
+      "ash_clouds": {
+        "name": "กลุ่มเถ้าภูเขาไฟ"
+      },
+      "nearest": {
+        "name": "ภูเขาไฟคุกรุ่นที่ใกล้ที่สุด"
+      },
+      "latest_vona": {
+        "name": "VONA ล่าสุด"
+      },
+      "status": {
+        "name": "แหล่งข้อมูล",
+        "state": {
+          "ok": "ปกติ",
+          "degraded": "มีปัญหาบางส่วน",
+          "waiting": "กำลังรอ"
+        }
+      },
+      "volcano": {
+        "name": "{volcano}",
+        "state": {
+          "unknown": "ไม่ทราบ",
+          "normal": "ปกติ",
+          "advisory": "เฝ้าระวัง",
+          "watch": "เตรียมพร้อม",
+          "warning": "เตือนภัย"
+        }
+      },
+      "sigmets": {
+        "name": "SIGMET เถ้าภูเขาไฟ"
+      },
+      "volcanic_quakes": {
+        "name": "แผ่นดินไหวใกล้ภูเขาไฟ"
+      },
+      "tsunami": {
+        "name": "การเตือนภัยสึนามิ"
+      },
+      "thermal": {
+        "name": "ความผิดปกติทางความร้อน"
+      },
+      "wildfires": {
+        "name": "ไฟป่า"
+      },
+      "quakes_near_home": {
+        "name": "แผ่นดินไหวใกล้บ้าน"
+      }
+    },
+    "binary_sensor": {
+      "ash_near": {
+        "name": "เถ้าภูเขาไฟใกล้ {place}"
+      }
+    },
+    "event": {
+      "volcano_activity": {
+        "name": "กิจกรรมภูเขาไฟ",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "level_raised": "ระดับเตือนภัยเพิ่มขึ้น",
+              "level_lowered": "ระดับเตือนภัยลดลง",
+              "eruption": "การปะทุ",
+              "ash_cloud": "กลุ่มเถ้าภูเขาไฟ",
+              "vona": "VONA ใหม่"
+            }
+          }
+        }
+      },
+      "strong_earthquake": {
+        "name": "แผ่นดินไหวรุนแรงใกล้บ้าน",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "earthquake": "แผ่นดินไหว"
+            }
+          }
+        }
+      },
+      "tsunami_bulletin": {
+        "name": "ประกาศสึนามิ",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "tsunami": "ประกาศสึนามิ"
+            }
+          }
+        }
+      }
+    }
+  },
+  "issues": {
+    "source_down": {
+      "title": "ไม่สามารถเชื่อมต่อ {source}",
+      "description": "Magmarium โหลดข้อมูลจาก {source} ไม่ได้นานกว่า {hours} ชั่วโมง ข้อมูลล่าสุดที่มียังคงแสดงอยู่ หากแหล่งข้อมูลขัดข้องเพียงชั่วคราวก็ไม่ต้องทำอะไร การแจ้งเตือนนี้จะหายไปเองเมื่อแหล่งข้อมูลตอบกลับอีกครั้ง"
+    }
+  }
+}

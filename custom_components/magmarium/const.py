@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 DOMAIN = "magmarium"
-VERSION = "0.2.3b1"
+VERSION = "0.2.3b2"
 
 CONF_SOURCES = "sources"
 CONF_WATCHED = "watched_volcanoes"
@@ -25,8 +25,8 @@ SOURCES = [SOURCE_MAGMA, SOURCE_GVP_WEEKLY, SOURCE_OFFICIAL, SOURCE_ITALY, SOURC
 SOURCE_LABELS = {
     SOURCE_MAGMA: "MAGMA Indonesia (PVMBG)",
     SOURCE_GVP_WEEKLY: "Smithsonian / USGS Weekly Volcanic Activity Report",
-    SOURCE_OFFICIAL: "Official alert levels: USGS (US), Icelandic Met Office, JMA (Japan), GeoNet (New Zealand), PHIVOLCS (Philippines)",
-    SOURCE_SIGMET: "Volcanic ash for aviation: SIGMETs and VAAC advisories with forecasts (Tokyo, Darwin)",
+    SOURCE_OFFICIAL: "Official alert levels: USGS (US), Icelandic Met Office, JMA (Japan), GeoNet (New Zealand), PHIVOLCS (Philippines), VMGD (Vanuatu)",
+    SOURCE_SIGMET: "Volcanic ash for aviation: SIGMETs and VAAC advisories with forecasts (Tokyo, Darwin, Washington)",
     SOURCE_QUAKES: "USGS earthquakes",
     SOURCE_TSUNAMI: "Tsunami warnings: NOAA (PTWC, NTWC) and BMKG InaTEWS",
     SOURCE_ITALY: "Italy: Civil Protection alert levels, INGV VONA notices and INGV earthquakes",
@@ -83,7 +83,8 @@ FEED_LABELS = {
     "ingv_cams": "INGV cameras (Etna, Stromboli, Vulcano)",
     "geonet": "GeoNet (New Zealand)",
     "phivolcs": "PHIVOLCS (Philippines)",
-    "vaac": "Volcanic Ash Advisory Centres (Tokyo, Darwin)",
+    "vmgd": "VMGD (Vanuatu)",
+    "vaac": "Volcanic Ash Advisory Centres (Tokyo, Darwin, Washington)",
     "so2": "NASA sulfur dioxide map",
 }
 # winds aloft for the ash drift simulation (Open-Meteo)
