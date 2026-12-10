@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.2 - 2026-12-10
+
+Stable release with everything from the 0.2.2 betas:
+
+- **Italy from the official Italian sources** (new data source "Italy", switched on for existing installations): Civil Protection alert levels for Campi Flegrei, Vesuvius, Stromboli, Vulcano and Etna, INGV VONA notices for Etna and Stromboli, and INGV earthquakes in and around Italy. When both a Civil Protection level and a VONA exist, the higher level is shown; the info box and the compact volcano card list both statements
+- **Live cameras for Italy:** the INGV surveillance cameras on Etna, Stromboli and Vulcano, visible and thermal
+
 ## 0.2.2b3 - 2026-11-21
 
 - **Live cameras for Italy:** the surveillance cameras of the INGV Etna Observatory for Etna (La Montagnola, Monte Cagliato, Piedimonte, Catania, Nicolosi, Milo, Bronte, visible and thermal), Stromboli and Vulcano show up as live images in the info box and the compact volcano card. The image address changes with every picture, so the INGV camera pages are read every 10 minutes (part of the data source "Italy")
