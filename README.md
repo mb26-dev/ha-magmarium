@@ -8,7 +8,7 @@
 
 <p align="center">
   <a href="https://github.com/hacs/integration"><img src="https://img.shields.io/badge/HACS-Default-41BDF5.svg" alt="HACS Default"></a>
-  <a href="https://github.com/mb26-dev/ha-magmarium/releases"><img src=".github/badge-release.svg" alt="Release v0.2.3b2"></a>
+  <a href="https://github.com/mb26-dev/ha-magmarium/releases"><img src=".github/badge-release.svg" alt="Release v0.2.3b3"></a>
   <img src="https://img.shields.io/badge/Home%20Assistant-2025.1%2B-blue" alt="Home Assistant">
   <img src="https://img.shields.io/badge/license-MIT-green" alt="License MIT">
   <a href="https://ko-fi.com/mb26dev"><img src="https://img.shields.io/badge/Ko--fi-Buy%20me%20a%20coffee-FF5E5B?logo=ko-fi&logoColor=white" alt="Buy me a coffee on Ko-fi"></a>
@@ -97,7 +97,7 @@ In Italy two official statements can exist for one volcano: the Civil Protection
 - **Wikipedia link** for every volcano, matched by its Smithsonian number through Wikidata
 - **Live cameras:** the newest image of the official observatory camera right in the info panel (USGS, GeoNet), links to the camera pages of the Japan Meteorological Agency and to the MAGMA Indonesia CCTV
 - **Visual card editor**, no YAML needed
-- **Languages:** settings, sensor and event names in English, German, Indonesian, Japanese, Spanish, Italian, Icelandic, French, Portuguese, Russian, Greek and Thai
+- **Languages:** the cards, the settings, the sensor and event names in English, German, Indonesian, Japanese, Spanish, Italian, Icelandic, French, Portuguese, Russian, Greek and Thai, following the language of the Home Assistant user. Official notices stay in the language of the observatory
 - **Ash drift simulation:** forecast winds at the height of the ash cloud (Open-Meteo) turn plumes without a reported direction and draw a dashed track of where the ash would drift in the next 6 hours
 - **Fullscreen button**, also on phones and in the app (full window where the browser has no fullscreen)
 - Drag to turn, mouse wheel or pinch to zoom, double tap to zoom in, optional slow rotation

@@ -7,8 +7,9 @@ import { DEG, ecef, viewFrame, sunDirection, loadEarth, loadOverlay, renderEarth
 import { LEVEL_COLORS, rgba, drawVolcano, drawPulse, AshPlume, Ejecta } from "./magmarium-art.js";
 import { defineMapCards } from "./magmarium-maps.js";
 import { ecoMode, setEco, reportSlow, onEcoChange, storedEco, perf } from "./magmarium-perf.js";
+import { T, P, locale, useLanguage, onLanguage } from "./magmarium-i18n.js";
 
-const VERSION = "0.2.3b2";
+const VERSION = "0.2.3b3";
 const LEVEL_NAMES = { 0: "Unknown", 1: "Normal", 2: "Advisory", 3: "Watch", 4: "Warning" };
 const FILTERS = [
   ["all", "All"],
@@ -70,7 +71,7 @@ function destPoint(lat, lon, km, bearingDeg) {
 }
 
 function tsunamiTitle(e) {
-  return TSUNAMI_NAMES[e.level] || "Tsunami";
+  return T(TSUNAMI_NAMES[e.level] || "Tsunami");
 }
 // animated tsunami marker (artwork by mb26-dev), served next to the card
 const TSUNAMI_ICON = new URL(`./tsunami-marker.svg?v=${VERSION}`, import.meta.url).href;
@@ -100,7 +101,7 @@ const OFFICIAL_NAMES = {
 /** every official statement of a volcano (Italy has two: Civil Protection and the INGV VONA) */
 const officialsOf = (v) => (v.officials && v.officials.length ? v.officials : v.official ? [v.official] : []);
 /** quake event page: INGV for Italy, USGS for the rest */
-const quakeLinkName = (url) => (/ingv\.it/i.test(String(url || "")) ? "INGV event page" : "USGS event page");
+const quakeLinkName = (url) => (/ingv\.it/i.test(String(url || "")) ? T("INGV event page") : T("USGS event page"));
 const CAM_SOURCES = { usgs: "USGS", geonet: "GeoNet", jma: "JMA", magma: "MAGMA Indonesia", ingv: "INGV" };
 const CAM_REFRESH_MS = 5 * 60 * 1000;
 
@@ -168,11 +169,11 @@ function rel(iso) {
   const ms = Date.now() - new Date(iso).getTime();
   if (!Number.isFinite(ms)) return "";
   const m = Math.round(ms / 60000);
-  if (m < 1) return "just now";
-  if (m < 60) return `${m} min ago`;
+  if (m < 1) return T("just now");
+  if (m < 60) return T("{n} min ago", { n: m });
   const h = Math.round(m / 60);
-  if (h < 48) return `${h} h ago`;
-  return `${Math.round(h / 24)} days ago`;
+  if (h < 48) return T("{n} h ago", { n: h });
+  return T("{n} days ago", { n: Math.round(h / 24) });
 }
 
 function utc(iso) {
@@ -358,6 +359,8 @@ class MagmariumCard extends HTMLElement {
   set hass(hass) {
     const first = !this._hass;
     this._hass = hass;
+    useLanguage(hass, VERSION);
+    if (!this._langOff) this._langOff = onLanguage(() => this._relabel());
     if (!this._built) this._build();
     if (first) {
       this._initView();
@@ -368,6 +371,24 @@ class MagmariumCard extends HTMLElement {
 
   getCardSize() {
     return Math.ceil(this._height() / 50);
+  }
+
+  /** the language file arrived: every text that was drawn in English is drawn again */
+  _relabel() {
+    if (!this._built) return;
+    const titles = {
+      zin: "Zoom in", zout: "Zoom out", home: "Back to start view", world: "Whole globe", rot: "Rotate", hist: "Replay the last 90 days", rplay: "Play",
+    };
+    for (const [cls, text] of Object.entries(titles)) {
+      const b = this.shadowRoot.querySelector(`.${cls}`);
+      if (b) b.title = T(text);
+    }
+    this._showLight();
+    this._showSo2();
+    if (this._ecoBtn) this._applyEco();
+    if (this._fullBtn) this._fullBtn.title = T("Fullscreen");
+    if (this._data) this._setData(this._data);
+    else this._renderChips();
   }
 
   getGridOptions() {
@@ -392,7 +413,7 @@ class MagmariumCard extends HTMLElement {
           <canvas class="earth"></canvas>
           <!-- id "slider": hass-swipe-navigation leaves gestures on #slider alone, so dragging the globe does not switch views -->
           <canvas class="fx" id="slider"></canvas>
-          <div class="msg">Loading volcano data...</div>
+          <div class="msg">${T("Loading volcano data...")}</div>
           <div class="top">
             <div class="title"><b></b><span class="sub"></span></div>
             <div class="chips"></div>
@@ -400,19 +421,19 @@ class MagmariumCard extends HTMLElement {
           </div>
           <div class="legend"><div class="row"></div><div class="st"></div></div>
           <div class="controls">
-            <button class="zin" title="Zoom in">${svg(ICONS.plus)}</button>
-            <button class="zout" title="Zoom out">${svg(ICONS.minus)}</button>
-            <button class="home" title="Back to start view">${svg(ICONS.home)}</button>
-            <button class="world" title="Whole globe">${svg(ICONS.globe)}</button>
-            <button class="light" title="Daylight or real day and night">${svg(ICONS.sun)}</button>
-            <button class="rot" title="Rotate">${svg(ICONS.rotate)}</button>
-            <button class="eco" title="Eco mode for wall tablets">${svg(ICONS.leaf)}</button>
-            <button class="so2" title="Sulfur dioxide (SO2) from satellite">${svg(ICONS.so2)}</button>
-            <button class="hist" title="Replay the last 90 days">${svg(ICONS.history)}</button>
-            <button class="full" title="Fullscreen">${svg(ICONS.full)}</button>
+            <button class="zin" title="${T("Zoom in")}">${svg(ICONS.plus)}</button>
+            <button class="zout" title="${T("Zoom out")}">${svg(ICONS.minus)}</button>
+            <button class="home" title="${T("Back to start view")}">${svg(ICONS.home)}</button>
+            <button class="world" title="${T("Whole globe")}">${svg(ICONS.globe)}</button>
+            <button class="light" title="${T("Daylight or real day and night")}">${svg(ICONS.sun)}</button>
+            <button class="rot" title="${T("Rotate")}">${svg(ICONS.rotate)}</button>
+            <button class="eco" title="${T("Eco mode for wall tablets")}">${svg(ICONS.leaf)}</button>
+            <button class="so2" title="${T("Sulfur dioxide (SO2) from satellite")}">${svg(ICONS.so2)}</button>
+            <button class="hist" title="${T("Replay the last 90 days")}">${svg(ICONS.history)}</button>
+            <button class="full" title="${T("Fullscreen")}">${svg(ICONS.full)}</button>
           </div>
           <div class="replay">
-            <button class="rplay" title="Play">${svg(ICONS.play)}</button>
+            <button class="rplay" title="${T("Play")}">${svg(ICONS.play)}</button>
             <input class="rrange" type="range" min="0" max="1000" step="1" value="1000">
             <div class="when"><b class="rdate"></b><br><span class="rsum"></span></div>
           </div>
@@ -607,7 +628,7 @@ class MagmariumCard extends HTMLElement {
   _syncFull() {
     const full = this._isFull();
     this._fullBtn.innerHTML = svg(full ? ICONS.unfull : ICONS.full);
-    this._fullBtn.title = full ? "Exit fullscreen" : "Fullscreen";
+    this._fullBtn.title = full ? T("Exit fullscreen") : T("Fullscreen");
     this._fullBtn.classList.toggle("on", full);
     setTimeout(() => this._resize(), 60);
   }
@@ -727,7 +748,7 @@ class MagmariumCard extends HTMLElement {
     try {
       const resp = await this._hass.fetchWithAuth("/api/magmarium/volcanoes");
       if (resp.status === 503) {
-        this._msg.textContent = "Magmarium is collecting the first volcano reports...";
+        this._msg.textContent = T("Magmarium is collecting the first volcano reports...");
         this._dataTimer = setTimeout(() => this._loadData(), 15000);
         return;
       }
@@ -737,7 +758,7 @@ class MagmariumCard extends HTMLElement {
     } catch (err) {
       this._msg.textContent = this._data
         ? ""
-        : `Volcano data not available (${err.message}). Is the Magmarium integration set up?`;
+        : T("Volcano data not available ({error}). Is the Magmarium integration set up?", { error: err.message });
     }
     this._dataTimer = setTimeout(() => this._loadData(), DATA_REFRESH_MS);
   }
@@ -855,9 +876,9 @@ class MagmariumCard extends HTMLElement {
   _renderHeader() {
     const c = this._counts();
     const parts = [];
-    if (c.erupting) parts.push(`${c.erupting} erupting`);
-    if (c.ash) parts.push(`${c.ash} ash cloud${c.ash === 1 ? "" : "s"}`);
-    parts.push(`${c.elevated} elevated`);
+    if (c.erupting) parts.push(T("{n} erupting", { n: c.erupting }));
+    if (c.ash) parts.push(P(c.ash, "{n} ash cloud", "{n} ash clouds"));
+    parts.push(T("{n} elevated", { n: c.elevated }));
     this._subEl.textContent = parts.join(" · ");
   }
 
@@ -865,9 +886,9 @@ class MagmariumCard extends HTMLElement {
     const c = this._counts ? this._counts() : { all: 0 };
     const chips = FILTERS.map(([key, label]) => {
       const n = c[key];
-      return `<span class="chip ${this._filter === key ? "on" : ""}" data-f="${key}">${label}${n != null ? `<span class="n">${n}</span>` : ""}</span>`;
+      return `<span class="chip ${this._filter === key ? "on" : ""}" data-f="${key}">${T(label)}${n != null ? `<span class="n">${n}</span>` : ""}</span>`;
     });
-    chips.push(`<span class="chip ${this._showAll ? "on" : ""}" data-t="all">All known volcanoes</span>`);
+    chips.push(`<span class="chip ${this._showAll ? "on" : ""}" data-t="all">${T("All known volcanoes")}</span>`);
     this._chipsEl.innerHTML = chips.join("");
     this._chipsEl.querySelectorAll(".chip").forEach((el) => {
       el.addEventListener("click", () => {
@@ -919,8 +940,8 @@ class MagmariumCard extends HTMLElement {
       const dot = color ? `<span class="dot" style="background:${color}"></span>` : "";
       const n = st.active ? `<span class="n">${st.active}</span>` : "";
       const cls = ["chip", this._region === key ? "on" : "", st.active ? "" : "quiet"].filter(Boolean).join(" ");
-      const title = `${label}: ${st.active} active, ${st.known} known volcanoes`;
-      return `<span class="${cls}" data-r="${key}" title="${esc(title)}">${dot}${esc(label)}${n}</span>`;
+      const title = T("{region}: {active} active, {known} known volcanoes", { region: T(label), active: st.active, known: st.known });
+      return `<span class="${cls}" data-r="${key}" title="${esc(title)}">${dot}${esc(T(label))}${n}</span>`;
     });
     this._regionsEl.innerHTML = html.join("");
     this._regionsEl.querySelectorAll(".chip").forEach((el) => {
@@ -956,18 +977,18 @@ class MagmariumCard extends HTMLElement {
     const counts = { 1: 0, 2: 0, 3: 0, 4: 0 };
     for (const v of this._volcanoes) if (counts[v.level] != null) counts[v.level] += 1;
     this._legendRow.innerHTML = [4, 3, 2, 1]
-      .map((l) => `<span><i style="background:${LEVEL_COLORS[l]}"></i>${LEVEL_NAMES[l]} ${counts[l]}</span>`)
+      .map((l) => `<span><i style="background:${LEVEL_COLORS[l]}"></i>${T(LEVEL_NAMES[l])} ${counts[l]}</span>`)
       .join("");
     const src = this._data?.sources || {};
     const bad = Object.entries(src).filter(([k, s]) => s.enabled && s.error && k !== "catalog");
     const updated = this._data?.updated ? rel(new Date(this._data.updated * 1000).toISOString()) : "";
     if (bad.length) {
       const FEED_NAMES = { wind: "Wind data", usgs: "USGS", imo: "IMO", jma: "JMA", dpc: "Protezione Civile", ingv_vona: "INGV VONA", ingv_quakes: "INGV earthquakes", ingv_cams: "INGV cameras", geonet: "GeoNet", phivolcs: "PHIVOLCS", vmgd: "VMGD", vaac: "VAAC", so2: "NASA SO2", sigmet: "SIGMETs", quakes: "Earthquakes", wiki: "Wikipedia", cams: "Cameras", tsunami: "Tsunami", thermal: "NASA FIRMS", fires: "Wildfires" };
-      const names = bad.map(([k]) => (k.startsWith("magma") ? "MAGMA" : FEED_NAMES[k] || "Weekly report"));
-      this._legendSt.textContent = `${[...new Set(names)].join(", ")} not reachable · last data shown`;
+      const names = bad.map(([k]) => (k.startsWith("magma") ? "MAGMA" : T(FEED_NAMES[k] || "Weekly report")));
+      this._legendSt.textContent = T("{sources} not reachable · last data shown", { sources: [...new Set(names)].join(", ") });
       this._legendSt.classList.add("bad");
     } else {
-      this._legendSt.textContent = updated ? `Updated ${updated}` : "";
+      this._legendSt.textContent = updated ? T("Updated {time}", { time: updated }) : "";
       this._legendSt.classList.remove("bad");
     }
   }
@@ -1244,7 +1265,7 @@ class MagmariumCard extends HTMLElement {
     }
     const parts = [];
     const title = sel.kind === "volcano" ? v.local || v.name : v.name;
-    parts.push(`<button class="x" title="Close">${svg(ICONS.close)}</button>`);
+    parts.push(`<button class="x" title="${T("Close")}">${svg(ICONS.close)}</button>`);
     parts.push(`<h3>${esc(title)}</h3>`);
     const where = [v.province, v.country].filter(Boolean).join(", ");
     const alias = sel.kind === "volcano" && v.local && v.local !== v.name ? ` · GVP: ${esc(v.name)}` : "";
@@ -1259,8 +1280,8 @@ class MagmariumCard extends HTMLElement {
       return;
     }
     if (sel.kind !== "volcano") {
-      parts.push(`<div class="line"><span class="ic">⛰</span><span class="tx">${v.elev != null ? `${fmtInt(v.elev)} m` : "Elevation unknown"}${dist != null ? ` · ${fmtInt(Math.round(dist))} km from home` : ""}</span></div>`);
-      parts.push(`<div class="muted">No current activity report for this volcano.</div>`);
+      parts.push(`<div class="line"><span class="ic">⛰</span><span class="tx">${v.elev != null ? `${fmtInt(v.elev)} m` : T("Elevation unknown")}${dist != null ? ` · ${T("{km} km from home", { km: fmtInt(Math.round(dist)) })}` : ""}</span></div>`);
+      parts.push(`<div class="muted">${T("No current activity report for this volcano.")}</div>`);
       parts.push(this._camHtml(v.number ? `gvp:${v.number}` : null));
       const cl = [`<a href="${esc(safeUrl(wikiUrl(v.wiki, v.name)))}" target="_blank" rel="noopener">Wikipedia</a>`];
       if (v.number) cl.push(`<a href="https://volcano.si.edu/volcano.cfm?vn=${encodeURIComponent(v.number)}" target="_blank" rel="noopener">Global Volcanism Program</a>`);
@@ -1275,7 +1296,7 @@ class MagmariumCard extends HTMLElement {
     }
 
     const badges = [];
-    badges.push(`<span class="badge" style="background:${LEVEL_COLORS[v.level]}">${esc(LEVEL_NAMES[v.level].toUpperCase())}</span>`);
+    badges.push(`<span class="badge" style="background:${LEVEL_COLORS[v.level]}">${esc(T(LEVEL_NAMES[v.level]).toUpperCase())}</span>`);
     if (v.alert) badges.push(`<span class="badge soft">${esc(v.alert)}</span>`);
     if (v.color) badges.push(`<span class="badge soft">VONA ${esc(v.color)}</span>`);
     parts.push(`<div class="badges">${badges.join("")}</div>`);
@@ -1285,61 +1306,61 @@ class MagmariumCard extends HTMLElement {
     }
     if (v.eruption) {
       const txt = v.eruption.source === "vona"
-        ? `Eruption reported ${esc(rel(v.eruption.time))}`
+        ? T("Eruption reported {time}", { time: esc(rel(v.eruption.time)) })
         : v.eruption.source === "sigmet"
-          ? "Ash eruption in an official SIGMET"
-          : "Eruptive activity in the current weekly report";
+          ? T("Ash eruption in an official SIGMET")
+          : T("Eruptive activity in the current weekly report");
       parts.push(`<div class="line"><span class="ic">🔥</span><span class="tx">${txt}</span></div>`);
     }
     if (v.ash) {
       const a = v.ash;
       const bits = [];
-      if (a.top_m != null) bits.push(`top ${fmtInt(a.top_m)} m a.s.l.`);
-      if (a.above_summit_m != null) bits.push(`${fmtInt(a.above_summit_m)} m above summit`);
-      if (a.toward_deg != null) bits.push(`drifting ${compass(a.toward_deg)}`);
+      if (a.top_m != null) bits.push(T("top {m} m a.s.l.", { m: fmtInt(a.top_m) }));
+      if (a.above_summit_m != null) bits.push(T("{m} m above summit", { m: fmtInt(a.above_summit_m) }));
+      if (a.toward_deg != null) bits.push(T("drifting {dir}", { dir: compass(a.toward_deg) }));
       if (a.intensity) bits.push(esc(a.intensity));
-      const when = a.source === "vona" ? `observed ${esc(rel(a.time))}` : a.source === "sigmet" ? "official ash area (SIGMET)" : "reported in the weekly report";
-      parts.push(`<div class="line"><span class="ic">☁</span><span class="tx">Ash cloud${bits.length ? ` · ${bits.join(" · ")}` : ""}<div class="muted">${when}</div></span></div>`);
+      const when = a.source === "vona" ? T("observed {time}", { time: esc(rel(a.time)) }) : a.source === "sigmet" ? T("official ash area (SIGMET)") : T("reported in the weekly report");
+      parts.push(`<div class="line"><span class="ic">☁</span><span class="tx">${T("Ash cloud")}${bits.length ? ` · ${bits.join(" · ")}` : ""}<div class="muted">${when}</div></span></div>`);
     }
     for (const sg of v.sigmets || []) {
-      parts.push(`<div class="line"><span class="ic">✈</span><span class="tx">Ash SIGMET ${esc(sg.fir || "")}${sg.top_m != null ? ` · up to ${fmtInt(sg.top_m)} m` : ""}<div class="muted">${sg.to ? `valid until ${esc(utc(sg.to))}` : ""}</div></span></div>`);
+      parts.push(`<div class="line"><span class="ic">✈</span><span class="tx">${T("Ash SIGMET")} ${esc(sg.fir || "")}${sg.top_m != null ? ` · ${T("up to {m} m", { m: fmtInt(sg.top_m) })}` : ""}<div class="muted">${sg.to ? T("valid until {time}", { time: esc(utc(sg.to)) }) : ""}</div></span></div>`);
     }
     if (v.thermal) {
       const th = v.thermal;
-      parts.push(`<div class="line"><span class="ic">🔥</span><span class="tx">Thermal anomaly · ${th.count} hotspot${th.count === 1 ? "" : "s"} · ${fmtInt(th.frp_mw)} MW<div class="muted">${esc(th.source)} satellite pass ${esc(rel(th.time))} · NASA FIRMS</div></span></div>`);
+      parts.push(`<div class="line"><span class="ic">🔥</span><span class="tx">${T("Thermal anomaly")} · ${P(th.count, "{n} hotspot", "{n} hotspots")} · ${fmtInt(th.frp_mw)} MW<div class="muted">${T("{satellite} satellite pass {time}", { satellite: esc(th.source), time: esc(rel(th.time)) })} · NASA FIRMS</div></span></div>`);
     }
     if (v.quakes_7d) {
-      parts.push(`<div class="line"><span class="ic">〰</span><span class="tx">${v.quakes_7d} earthquake${v.quakes_7d === 1 ? "" : "s"} within 30 km in 7 days${v.quake_max != null ? ` · strongest M${v.quake_max}` : ""}<div class="muted">USGS; small volcanic quakes are often not in this catalogue</div></span></div>`);
+      parts.push(`<div class="line"><span class="ic">〰</span><span class="tx">${P(v.quakes_7d, "{n} earthquake within 30 km in 7 days", "{n} earthquakes within 30 km in 7 days")}${v.quake_max != null ? ` · ${T("strongest M{mag}", { mag: v.quake_max })}` : ""}<div class="muted">${T("USGS; small volcanic quakes are often not in this catalogue")}</div></span></div>`);
     }
     if (v.wind) {
       const w = v.wind;
       const drift = w.track && w.track.length > 1 ? distKm(w.track[0][0], w.track[0][1], w.track[w.track.length - 1][0], w.track[w.track.length - 1][1]) : null;
-      const bits = [`${fmtInt(Math.round(w.speed_kmh))} km/h toward ${compass(w.toward_deg)}`];
-      if (drift != null) bits.push(`about ${fmtInt(Math.round(drift))} km in ${w.track.length - 1} h`);
-      const used = v.ash && v.ash.toward_deg == null ? " · used for the plume" : "";
-      parts.push(`<div class="line"><span class="ic">💨</span><span class="tx">Wind at ${w.alt_km} km (${w.level_hpa} hPa): ${bits.join(", ")}${used}<div class="muted">Forecast drift shown dashed · simulation from Open-Meteo winds, not an official ash forecast</div></span></div>`);
+      const bits = [T("{speed} km/h toward {dir}", { speed: fmtInt(Math.round(w.speed_kmh)), dir: compass(w.toward_deg) })];
+      if (drift != null) bits.push(T("about {km} km in {h} h", { km: fmtInt(Math.round(drift)), h: w.track.length - 1 }));
+      const used = v.ash && v.ash.toward_deg == null ? ` · ${T("used for the plume")}` : "";
+      parts.push(`<div class="line"><span class="ic">💨</span><span class="tx">${T("Wind at {km} km ({hpa} hPa)", { km: w.alt_km, hpa: w.level_hpa })}: ${bits.join(", ")}${used}<div class="muted">${T("Forecast drift shown dashed · simulation from Open-Meteo winds, not an official ash forecast")}</div></span></div>`);
     }
     parts.push(this._camHtml(v.id));
     const meta = [];
     if (v.elev != null) meta.push(`${fmtInt(v.elev)} m`);
-    if (dist != null) meta.push(`${fmtInt(Math.round(dist))} km from home`);
+    if (dist != null) meta.push(T("{km} km from home", { km: fmtInt(Math.round(dist)) }));
     if (meta.length) parts.push(`<div class="line"><span class="ic">⛰</span><span class="tx">${meta.join(" · ")}</span></div>`);
 
     const n = v.notice;
     if (n) {
       const head = n.kind === "vona"
         ? `VONA ${esc(n.color || "")} · ${esc(utc(n.time))} (${esc(rel(n.time))})`
-        : `Weekly report ${esc(n.period || "")}`;
+        : T("Weekly report {period}", { period: esc(n.period || "") });
       parts.push(`<div class="notice"><div class="muted">${head}</div>${esc(tidyNotice(n.text))}</div>`);
     } else if (v.weekly) {
-      parts.push(`<div class="notice"><div class="muted">Weekly report ${esc(v.weekly.period || "")}</div>${esc(v.weekly.text || "")}</div>`);
+      parts.push(`<div class="notice"><div class="muted">${T("Weekly report {period}", { period: esc(v.weekly.period || "") })}</div>${esc(v.weekly.text || "")}</div>`);
     }
 
     const links = [];
-    if (n && n.url && n.kind === "vona") links.push(`<a href="${esc(safeUrl(n.url))}" target="_blank" rel="noopener">VONA notice</a>`);
-    if (v.report) links.push(`<a href="${esc(safeUrl(v.report))}" target="_blank" rel="noopener">MAGMA report</a>`);
-    if (v.weekly) links.push(`<a href="https://volcano.si.edu/reports_weekly.cfm" target="_blank" rel="noopener">Weekly report</a>`);
-    for (const o of officialsOf(v)) if (o.url) links.push(`<a href="${esc(safeUrl(o.url))}" target="_blank" rel="noopener">${esc(OFFICIAL_NAMES[o.source] || "Official notice")}</a>`);
+    if (n && n.url && n.kind === "vona") links.push(`<a href="${esc(safeUrl(n.url))}" target="_blank" rel="noopener">${T("VONA notice")}</a>`);
+    if (v.report) links.push(`<a href="${esc(safeUrl(v.report))}" target="_blank" rel="noopener">${T("MAGMA report")}</a>`);
+    if (v.weekly) links.push(`<a href="https://volcano.si.edu/reports_weekly.cfm" target="_blank" rel="noopener">${T("Weekly report")}</a>`);
+    for (const o of officialsOf(v)) if (o.url) links.push(`<a href="${esc(safeUrl(o.url))}" target="_blank" rel="noopener">${esc(OFFICIAL_NAMES[o.source] || T("Official notice"))}</a>`);
     links.push(`<a href="${esc(safeUrl(wikiUrl(v.wiki, v.name)))}" target="_blank" rel="noopener">Wikipedia</a>`);
     if (v.number) links.push(`<a href="https://volcano.si.edu/volcano.cfm?vn=${encodeURIComponent(v.number)}" target="_blank" rel="noopener">Global Volcanism Program</a>`);
     if (links.length) parts.push(`<div class="links">${links.join("")}</div>`);
@@ -1362,18 +1383,18 @@ class MagmariumCard extends HTMLElement {
     if (live) {
       const [src, name, img, page] = live;
       const url = `${img}${img.includes("?") ? "&" : "?"}t=${Math.floor(Date.now() / CAM_REFRESH_MS)}`;
-      parts.push(`<div class="cam"><a href="${esc(safeUrl(page))}" target="_blank" rel="noopener" title="Open the camera page"><img src="${esc(url)}" alt="${esc(name)}" loading="lazy" referrerpolicy="no-referrer" onerror="this.closest('.cam').remove()"><span class="tag"><span><span class="live">● LIVE</span> ${esc(name)}</span><span>${esc(CAM_SOURCES[src] || src)}</span></span></a></div>`);
+      parts.push(`<div class="cam"><a href="${esc(safeUrl(page))}" target="_blank" rel="noopener" title="${T("Open the camera page")}"><img src="${esc(url)}" alt="${esc(name)}" loading="lazy" referrerpolicy="no-referrer" onerror="this.closest('.cam').remove()"><span class="tag"><span><span class="live">● ${T("LIVE")}</span> ${esc(name)}</span><span>${esc(CAM_SOURCES[src] || src)}</span></span></a></div>`);
     }
     const others = cams.filter((c) => c !== live);
     if (others.length) {
       const links = others.map(([src, name, , page]) => `<a href="${esc(safeUrl(page))}" target="_blank" rel="noopener">${esc(src === "jma" || src === "magma" ? `${CAM_SOURCES[src]}: ${name}` : name)}</a>`);
-      parts.push(`<div class="line"><span class="ic">📷</span><span class="tx">${live ? "More cameras" : "Live cameras"}<div class="links" style="margin-top:3px">${links.join("")}</div></span></div>`);
+      parts.push(`<div class="line"><span class="ic">📷</span><span class="tx">${live ? T("More cameras") : T("Live cameras")}<div class="links" style="margin-top:3px">${links.join("")}</div></span></div>`);
     }
     return parts.join("");
   }
 
   _infoShell(title, where, body) {
-    this._info.innerHTML = `<button class="x" title="Close">${svg(ICONS.close)}</button><h3>${esc(title)}</h3><div class="where">${esc(where)}</div>${body}`;
+    this._info.innerHTML = `<button class="x" title="${T("Close")}">${svg(ICONS.close)}</button><h3>${esc(title)}</h3><div class="where">${esc(where)}</div>${body}`;
     this._info.classList.remove("hidden");
     this._info.querySelector(".x").addEventListener("click", () => {
       this._selected = null;
@@ -1383,32 +1404,32 @@ class MagmariumCard extends HTMLElement {
 
   _renderQuakeInfo(q, dist) {
     const lines = [];
-    lines.push(`<div class="line"><span class="ic">〰</span><span class="tx">Magnitude ${q.mag}${q.depth != null ? ` · depth ${q.depth} km` : ""}<div class="muted">${esc(utc(q.time))} (${esc(rel(q.time))})</div></span></div>`);
-    if (q.volcano) lines.push(`<div class="line"><span class="ic">⛰</span><span class="tx">Within 30 km of ${esc(q.volcano)}</span></div>`);
-    if (dist != null) lines.push(`<div class="line"><span class="ic">📍</span><span class="tx">${fmtInt(Math.round(dist))} km from home</span></div>`);
+    lines.push(`<div class="line"><span class="ic">〰</span><span class="tx">${T("Magnitude {mag}", { mag: q.mag })}${q.depth != null ? ` · ${T("depth {km} km", { km: q.depth })}` : ""}<div class="muted">${esc(utc(q.time))} (${esc(rel(q.time))})</div></span></div>`);
+    if (q.volcano) lines.push(`<div class="line"><span class="ic">⛰</span><span class="tx">${T("Within 30 km of {volcano}", { volcano: esc(q.volcano) })}</span></div>`);
+    if (dist != null) lines.push(`<div class="line"><span class="ic">📍</span><span class="tx">${T("{km} km from home", { km: fmtInt(Math.round(dist)) })}</span></div>`);
     if (q.url) lines.push(`<div class="links"><a href="${esc(safeUrl(q.url))}" target="_blank" rel="noopener">${quakeLinkName(q.url)}</a></div>`);
-    this._infoShell("Earthquake", q.place || "", lines.join(""));
+    this._infoShell(T("Earthquake"), q.place || "", lines.join(""));
   }
 
   _renderFireInfo(f, dist) {
     const lines = [];
     const col = fireRgb(f.mw);
-    const kind = f.mw >= 100 ? "Intense" : f.mw >= 30 ? "Strong" : f.mw >= 8 ? "Moderate" : "Small";
-    lines.push(`<div class="line"><span class="ic">🔥</span><span class="tx"><b style="color:rgb(${col})">${kind} fire · ${f.mw} MW</b><div class="muted">${f.count} satellite detection${f.count === 1 ? "" : "s"} · peak pixel ${f.max} MW</div></span></div>`);
-    lines.push(`<div class="line"><span class="ic">🛰</span><span class="tx">Last seen ${esc(utc(f.time))} (${esc(rel(f.time))})${f.first && f.first !== f.time ? `<div class="muted">first seen ${esc(utc(f.first))}</div>` : ""}</span></div>`);
-    if (dist != null) lines.push(`<div class="line"><span class="ic">📍</span><span class="tx">${fmtInt(Math.round(dist))} km from home</span></div>`);
-    lines.push(`<div class="muted" style="margin-top:8px">VIIRS hotspots of NASA FIRMS grouped into one fire${f.cell >= 0.5 ? " (far from home: a 50 km area)" : ""}. Satellites pass about twice a day, clouds can hide fires.</div>`);
-    lines.push(`<div class="links"><a href="https://firms.modaps.eosdis.nasa.gov/map/#d:24hrs;@${f.lon.toFixed(3)},${f.lat.toFixed(3)},10.0z" target="_blank" rel="noopener">NASA FIRMS map</a></div>`);
-    this._infoShell("Wildfire", `${f.lat.toFixed(2)}°, ${f.lon.toFixed(2)}°`, lines.join(""));
+    const kind = f.mw >= 100 ? T("Intense fire") : f.mw >= 30 ? T("Strong fire") : f.mw >= 8 ? T("Moderate fire") : T("Small fire");
+    lines.push(`<div class="line"><span class="ic">🔥</span><span class="tx"><b style="color:rgb(${col})">${kind} · ${f.mw} MW</b><div class="muted">${P(f.count, "{n} satellite detection", "{n} satellite detections")} · ${T("peak pixel {mw} MW", { mw: f.max })}</div></span></div>`);
+    lines.push(`<div class="line"><span class="ic">🛰</span><span class="tx">${T("Last seen {time}", { time: `${esc(utc(f.time))} (${esc(rel(f.time))})` })}${f.first && f.first !== f.time ? `<div class="muted">${T("first seen {time}", { time: esc(utc(f.first)) })}</div>` : ""}</span></div>`);
+    if (dist != null) lines.push(`<div class="line"><span class="ic">📍</span><span class="tx">${T("{km} km from home", { km: fmtInt(Math.round(dist)) })}</span></div>`);
+    lines.push(`<div class="muted" style="margin-top:8px">${f.cell >= 0.5 ? T("VIIRS hotspots of NASA FIRMS grouped into one fire (far from home: a 50 km area). Satellites pass about twice a day, clouds can hide fires.") : T("VIIRS hotspots of NASA FIRMS grouped into one fire. Satellites pass about twice a day, clouds can hide fires.")}</div>`);
+    lines.push(`<div class="links"><a href="https://firms.modaps.eosdis.nasa.gov/map/#d:24hrs;@${f.lon.toFixed(3)},${f.lat.toFixed(3)},10.0z" target="_blank" rel="noopener">${T("NASA FIRMS map")}</a></div>`);
+    this._infoShell(T("Wildfire"), `${f.lat.toFixed(2)}°, ${f.lon.toFixed(2)}°`, lines.join(""));
   }
 
   _renderTsunamiInfo(e, dist) {
     const lines = [];
     const col = TSUNAMI_COLORS[e.level] || TSUNAMI_COLORS[1];
-    lines.push(`<div class="line"><span class="ic">🌊</span><span class="tx"><b style="color:rgb(${col})">${esc(tsunamiTitle(e))}</b>${e.mag ? ` · earthquake M${e.mag}` : ""}<div class="muted">${esc(utc(e.time))} (${esc(rel(e.time))})</div></span></div>`);
+    lines.push(`<div class="line"><span class="ic">🌊</span><span class="tx"><b style="color:rgb(${col})">${esc(tsunamiTitle(e))}</b>${e.mag ? ` · ${T("earthquake M{mag}", { mag: e.mag })}` : ""}<div class="muted">${esc(utc(e.time))} (${esc(rel(e.time))})</div></span></div>`);
     if (e.bulletin) lines.push(`<div class="line"><span class="ic">📄</span><span class="tx">${esc(e.bulletin)}</span></div>`);
-    if (dist != null) lines.push(`<div class="line"><span class="ic">📍</span><span class="tx">${fmtInt(Math.round(dist))} km from home</span></div>`);
-    lines.push(`<div class="muted" style="margin-top:8px">Official bulletin of ${esc((e.sources || []).join(", "))}. The rings only mark the event, they are not a forecast of the wave. Always follow your local authorities.</div>`);
+    if (dist != null) lines.push(`<div class="line"><span class="ic">📍</span><span class="tx">${T("{km} km from home", { km: fmtInt(Math.round(dist)) })}</span></div>`);
+    lines.push(`<div class="muted" style="margin-top:8px">${T("Official bulletin of {sources}. The rings only mark the event, they are not a forecast of the wave. Always follow your local authorities.", { sources: esc((e.sources || []).join(", ")) })}</div>`);
     if (e.url) lines.push(`<div class="links"><a href="${esc(safeUrl(e.url))}" target="_blank" rel="noopener">Official bulletin</a></div>`);
     this._infoShell(tsunamiTitle(e), e.region || "", lines.join(""));
   }
@@ -1419,37 +1440,37 @@ class MagmariumCard extends HTMLElement {
     const range = (ls) => {
       const base = Math.min(...ls.map((l) => l.base_m));
       const top = Math.max(...ls.map((l) => l.top_m));
-      return base > 0 ? `${fmtInt(base)} to ${fmtInt(top)} m` : `up to ${fmtInt(top)} m`;
+      return base > 0 ? T("{from} to {to} m", { from: fmtInt(base), to: fmtInt(top) }) : T("up to {m} m", { m: fmtInt(top) });
     };
     if (obs) {
-      const move = a.toward_deg != null ? ` · moving ${compass(a.toward_deg)}${a.speed_kt ? ` at ${Math.round(a.speed_kt * 1.852)} km/h` : ""}` : "";
-      lines.push(`<div class="line"><span class="ic">🌋</span><span class="tx">Ash cloud observed ${esc(rel(obs.time))} · ${range(obs.layers)}${move}<div class="muted">${esc(utc(obs.time))}</div></span></div>`);
+      const move = a.toward_deg != null ? ` · ${a.speed_kt ? T("moving {dir} at {speed} km/h", { dir: compass(a.toward_deg), speed: Math.round(a.speed_kt * 1.852) }) : T("moving {dir}", { dir: compass(a.toward_deg) })}` : "";
+      lines.push(`<div class="line"><span class="ic">🌋</span><span class="tx">${T("Ash cloud observed {time}", { time: esc(rel(obs.time)) })} · ${range(obs.layers)}${move}<div class="muted">${esc(utc(obs.time))}</div></span></div>`);
     }
     for (const st of a.stages.filter((s) => s.hours > 0)) {
-      lines.push(`<div class="line"><span class="ic">🕒</span><span class="tx">Forecast +${st.hours} h · ${range(st.layers)}<div class="muted">${esc(utc(st.time))}</div></span></div>`);
+      lines.push(`<div class="line"><span class="ic">🕒</span><span class="tx">${T("Forecast +{h} h", { h: st.hours })} · ${range(st.layers)}<div class="muted">${esc(utc(st.time))}</div></span></div>`);
     }
-    if (a.stages.every((s) => s.hours === 0)) lines.push(`<div class="muted">No ash expected in the forecast.</div>`);
-    if (Number.isFinite(dist)) lines.push(`<div class="line"><span class="ic">📍</span><span class="tx">Volcano ${fmtInt(Math.round(dist))} km from home</span></div>`);
-    if (a.details) lines.push(`<div class="notice"><div class="muted">Eruption details</div>${esc(a.details)}</div>`);
-    lines.push(`<div class="muted" style="margin-top:8px">Volcanic Ash Advisory${a.vaac ? ` of VAAC ${esc(a.vaac)}` : ""}, issued ${esc(rel(a.issued))}. The faint dotted areas show the forecast position after 6, 12 and 18 hours.</div>`);
+    if (a.stages.every((s) => s.hours === 0)) lines.push(`<div class="muted">${T("No ash expected in the forecast.")}</div>`);
+    if (Number.isFinite(dist)) lines.push(`<div class="line"><span class="ic">📍</span><span class="tx">${T("Volcano {km} km from home", { km: fmtInt(Math.round(dist)) })}</span></div>`);
+    if (a.details) lines.push(`<div class="notice"><div class="muted">${T("Eruption details")}</div>${esc(a.details)}</div>`);
+    lines.push(`<div class="muted" style="margin-top:8px">${T("Volcanic Ash Advisory of VAAC {centre}, issued {time}. The faint dotted areas show the forecast position after 6, 12 and 18 hours.", { centre: esc(a.vaac || ""), time: esc(rel(a.issued)) })}</div>`);
     const links = [];
-    if (a.url) links.push(`<a href="${esc(safeUrl(a.url))}" target="_blank" rel="noopener">Advisory text</a>`);
+    if (a.url) links.push(`<a href="${esc(safeUrl(a.url))}" target="_blank" rel="noopener">${T("Advisory text")}</a>`);
     if (links.length) lines.push(`<div class="links">${links.join("")}</div>`);
-    this._infoShell(`Ash advisory${a.volcano ? `: ${a.volcano}` : ""}`, "Volcanic Ash Advisory Centre", lines.join(""));
+    this._infoShell(`${T("Ash advisory")}${a.volcano ? `: ${a.volcano}` : ""}`, T("Volcanic Ash Advisory Centre"), lines.join(""));
   }
 
   _renderSigmetInfo(a) {
     const lines = [];
-    const vol = a.volcano ? `Ash from ${esc(a.volcano)}` : "Volcanic ash";
+    const vol = a.volcano ? T("Ash from {volcano}", { volcano: esc(a.volcano) }) : T("Volcanic ash");
     const bits = [];
-    if (a.base_m != null && a.top_m != null) bits.push(`${fmtInt(a.base_m)} to ${fmtInt(a.top_m)} m`);
-    if (a.toward_deg != null) bits.push(`moving ${compass(a.toward_deg)}${a.speed_kmh ? ` at ${a.speed_kmh} km/h` : ""}`);
-    lines.push(`<div class="line"><span class="ic">✈</span><span class="tx">${vol}${bits.length ? ` · ${bits.join(" · ")}` : ""}<div class="muted">${a.from ? `from ${esc(utc(a.from))} ` : ""}${a.to ? `until ${esc(utc(a.to))}` : ""}</div></span></div>`);
-    if (a.forecast_poly) lines.push(`<div class="line"><span class="ic">🕒</span><span class="tx">Forecast position at the end of the validity<div class="muted">shown as the faint dotted area</div></span></div>`);
-    if (a.raw) lines.push(`<div class="notice"><div class="muted">SIGMET text</div>${esc(a.raw)}</div>`);
-    lines.push(`<div class="muted" style="margin-top:8px">Official volcanic ash area for aviation, issued by the meteorological watch office of the flight information region.</div>`);
+    if (a.base_m != null && a.top_m != null) bits.push(T("{from} to {to} m", { from: fmtInt(a.base_m), to: fmtInt(a.top_m) }));
+    if (a.toward_deg != null) bits.push(a.speed_kmh ? T("moving {dir} at {speed} km/h", { dir: compass(a.toward_deg), speed: a.speed_kmh }) : T("moving {dir}", { dir: compass(a.toward_deg) }));
+    lines.push(`<div class="line"><span class="ic">✈</span><span class="tx">${vol}${bits.length ? ` · ${bits.join(" · ")}` : ""}<div class="muted">${a.from ? `${T("from {time}", { time: esc(utc(a.from)) })} ` : ""}${a.to ? T("until {time}", { time: esc(utc(a.to)) }) : ""}</div></span></div>`);
+    if (a.forecast_poly) lines.push(`<div class="line"><span class="ic">🕒</span><span class="tx">${T("Forecast position at the end of the validity")}<div class="muted">${T("shown as the faint dotted area")}</div></span></div>`);
+    if (a.raw) lines.push(`<div class="notice"><div class="muted">${T("SIGMET text")}</div>${esc(a.raw)}</div>`);
+    lines.push(`<div class="muted" style="margin-top:8px">${T("Official volcanic ash area for aviation, issued by the meteorological watch office of the flight information region.")}</div>`);
     lines.push(`<div class="links"><a href="https://aviationweather.gov/gfa/#sigmet" target="_blank" rel="noopener">AviationWeather.gov</a></div>`);
-    this._infoShell("Volcanic ash SIGMET", a.fir || "", lines.join(""));
+    this._infoShell(T("Volcanic ash SIGMET"), a.fir || "", lines.join(""));
   }
 
   // ------------------------------------------------------------------ replay
@@ -1470,7 +1491,7 @@ class MagmariumCard extends HTMLElement {
         this._history = await resp.json();
       } catch (err) {
         this._histBtn.classList.remove("on");
-        this._msg.textContent = `History not available (${err.message})`;
+        this._msg.textContent = T("History not available ({error})", { error: err.message });
         setTimeout(() => (this._msg.textContent = ""), 4000);
         return;
       }
@@ -1493,7 +1514,7 @@ class MagmariumCard extends HTMLElement {
     if (on && this._replay.t >= this._replay.t1 - HOUR) this._replay.t = this._replay.t0;
     this._replay.playing = on;
     this._rPlay.innerHTML = svg(on ? ICONS.pause : ICONS.play);
-    this._rPlay.title = on ? "Pause" : "Play";
+    this._rPlay.title = on ? T("Pause") : T("Play");
     this._loop();
   }
 
@@ -1566,8 +1587,8 @@ class MagmariumCard extends HTMLElement {
     for (const id of [...r.ejecta.keys()]) if (!keepE.has(id)) r.ejecta.delete(id);
     r.vols = vols;
     const d = new Date(r.t);
-    this._rDate.textContent = d.toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "UTC" }) + " UTC";
-    this._rSum.textContent = `${eruptions} erupting · ${clouds} ash cloud${clouds === 1 ? "" : "s"} · VONA, Indonesia`;
+    this._rDate.textContent = d.toLocaleString(locale(), { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "UTC" }) + " UTC";
+    this._rSum.textContent = `${T("{n} erupting", { n: eruptions })} · ${P(clouds, "{n} ash cloud", "{n} ash clouds")} · VONA, Indonesia`;
     this._rRange.value = String(Math.round(((r.t - r.t0) / (r.t1 - r.t0)) * 1000));
   }
 
@@ -1687,8 +1708,8 @@ class MagmariumCard extends HTMLElement {
     this._ecoBtn.classList.toggle("on", !!this._eco);
     const chosen = storedEco() !== null;
     this._ecoBtn.title = this._eco
-      ? `Eco mode${chosen ? "" : " (automatic)"}: lighter animation for wall tablets. Tap for full quality`
-      : "Full quality. Tap for eco mode (lighter animation for wall tablets)";
+      ? (chosen ? T("Eco mode: lighter animation for wall tablets. Tap for full quality") : T("Eco mode (automatic): lighter animation for wall tablets. Tap for full quality"))
+      : T("Full quality. Tap for eco mode (lighter animation for wall tablets)");
   }
 
   /** daylight mode: the last choice in this browser, otherwise the card option */
@@ -1718,10 +1739,10 @@ class MagmariumCard extends HTMLElement {
     const info = this._data && this._data.so2;
     this._so2Btn.style.display = info ? "" : "none";
     this._so2Btn.classList.toggle("on", !!this._so2On);
-    const day = info && info.date ? ` of ${info.date}` : "";
+    const day = (info && info.date) || "";
     this._so2Btn.title = this._so2On
-      ? `Sulfur dioxide map${day} (NASA, OMPS on NOAA-20) shown. Tap to hide`
-      : `Show the sulfur dioxide map${day} (NASA satellite): volcanic SO2 clouds, yellow to red`;
+      ? T("Sulfur dioxide map of {date} (NASA, OMPS on NOAA-20) shown. Tap to hide", { date: day })
+      : T("Show the sulfur dioxide map of {date} (NASA satellite): volcanic SO2 clouds, yellow to red", { date: day });
   }
 
   /** the daily NASA sulfur dioxide map, loaded once per day and only while the layer is on */
@@ -1745,7 +1766,7 @@ class MagmariumCard extends HTMLElement {
   _showLight() {
     if (!this._lightBtn) return;
     this._lightBtn.innerHTML = svg(this._daylight ? ICONS.sun : ICONS.night);
-    this._lightBtn.title = this._daylight ? "Daylight (switch to real day and night)" : "Real day and night (switch to daylight)";
+    this._lightBtn.title = this._daylight ? T("Daylight (switch to real day and night)") : T("Real day and night (switch to daylight)");
   }
 
   /** how dark a point is: 0 in daylight mode, otherwise from the real sun */
@@ -2332,10 +2353,10 @@ const EDITOR_SCHEMA = [
       select: {
         mode: "dropdown",
         options: [
-          { value: "home", label: "Home" },
-          { value: "world", label: "Whole globe" },
-          { value: "ring_of_fire", label: "Ring of Fire" },
-          ...REGIONS.map(([key, label]) => ({ value: key, label })),
+          { value: "home", label: T("Home") },
+          { value: "world", label: T("Whole globe") },
+          { value: "ring_of_fire", label: T("Ring of Fire") },
+          ...REGIONS.map(([key, label]) => ({ value: key, label: T(label) })),
         ],
       },
     },
@@ -2354,9 +2375,9 @@ const EDITOR_SCHEMA = [
       select: {
         mode: "dropdown",
         options: [
-          { value: "auto", label: "Automatic (eco on weak devices)" },
-          { value: "full", label: "Full quality" },
-          { value: "eco", label: "Eco (weak wall tablets)" },
+          { value: "auto", label: T("Automatic (eco on weak devices)") },
+          { value: "full", label: T("Full quality") },
+          { value: "eco", label: T("Eco (weak wall tablets)") },
         ],
       },
     },
@@ -2420,7 +2441,7 @@ class MagmariumCardEditor extends HTMLElement {
   _render() {
     if (!this._form) {
       this._form = document.createElement("ha-form");
-      this._form.computeLabel = (s) => EDITOR_LABELS[s.name] || s.name;
+      this._form.computeLabel = (s) => T(EDITOR_LABELS[s.name] || s.name);
       this._form.addEventListener("value-changed", (ev) => {
         const value = { ...ev.detail.value };
         for (const k of Object.keys(value)) if (value[k] === "" || value[k] == null) delete value[k];
@@ -2463,7 +2484,7 @@ if (!customElements.get("magmarium-card")) {
   window.customCards.push({
     type: "magmarium-card",
     name: "Magmarium",
-    description: "Active volcanoes on a living globe with alert levels, eruptions and ash clouds.",
+    description: T("Active volcanoes on a living globe with alert levels, eruptions and ash clouds."),
     preview: true,
     documentationURL: "https://github.com/mb26-dev/ha-magmarium",
   });
@@ -2599,7 +2620,7 @@ class MagmariumVolcanoCard extends HTMLElement {
   constructor() {
     super();
     this._root = this.attachShadow({ mode: "open" });
-    this._root.innerHTML = `<style>${VC_STYLE}</style><ha-card><div class="body"><div class="msg">Loading Magmarium...</div></div></ha-card>`;
+    this._root.innerHTML = `<style>${VC_STYLE}</style><ha-card><div class="body"><div class="msg">${T("Loading Magmarium...")}</div></div></ha-card>`;
     this._body = this._root.querySelector(".body");
     this._scenes = [];
     this._plumes = new Map();
@@ -2626,6 +2647,8 @@ class MagmariumVolcanoCard extends HTMLElement {
   set hass(hass) {
     const first = !this._hass;
     this._hass = hass;
+    useLanguage(hass, VERSION);
+    if (!this._langOff) this._langOff = onLanguage(() => this._data && this._render());
     if (first) this._load();
   }
 
@@ -2780,9 +2803,9 @@ class MagmariumVolcanoCard extends HTMLElement {
     const details = this._config.details === true;
     const rows = list.map((v, i) => {
       const dist = distOf(v);
-      const where = [v.country, dist != null ? `${fmtInt(Math.round(dist))} km${details ? " from home" : ""}` : ""].filter(Boolean).join(" · ");
-      const state = v.eruption ? (v.eruption.source === "vona" ? `Eruption ${rel(v.eruption.time)}` : "Erupting") : v.ash ? "Ash emission" : (v.weekly?.status || "");
-      const badge = `<span class="badge" style="background:${LEVEL_COLORS[v.level] || LEVEL_COLORS[0]}">${esc((LEVEL_NAMES[v.level] || "Unknown").toUpperCase())}</span>`;
+      const where = [v.country, dist != null ? (details ? T("{km} km from home", { km: fmtInt(Math.round(dist)) }) : `${fmtInt(Math.round(dist))} km`) : ""].filter(Boolean).join(" · ");
+      const state = v.eruption ? (v.eruption.source === "vona" ? T("Eruption {time}", { time: rel(v.eruption.time) }) : T("Erupting")) : v.ash ? T("Ash emission") : (v.weekly?.status || "");
+      const badge = `<span class="badge" style="background:${LEVEL_COLORS[v.level] || LEVEL_COLORS[0]}">${esc(T(LEVEL_NAMES[v.level] || "Unknown").toUpperCase())}</span>`;
       const ashy = !!this._rowAsh(v);
       return `<div class="row${details ? " det" : ""}${this._config.navigation_path ? " nav" : ""}"><canvas data-i="${i}"${ashy ? ' class="ash"' : ""} width="${ashy ? 128 : 92}" height="${ashy ? 148 : 92}"></canvas>`
         + `<div class="n">${esc(v.local || v.name)}<span class="muted">${esc(where)}</span></div>`
@@ -2791,7 +2814,7 @@ class MagmariumVolcanoCard extends HTMLElement {
           : `<div class="m">${badge}${v.color ? `<span class="badge soft">VONA ${esc(v.color)}</span>` : ""}<span class="muted">${esc(state)}</span></div>`)
         + `</div>`;
     });
-    this._body.innerHTML = `<div class="wrap">${this._brand()}${this._tsunamiBanner()}${rows.length ? `<div class="list">${rows.join("")}</div>` : `<div class="msg">None of these volcanoes is in the current reports.</div>`}</div>`;
+    this._body.innerHTML = `<div class="wrap">${this._brand()}${this._tsunamiBanner()}${rows.length ? `<div class="list">${rows.join("")}</div>` : `<div class="msg">${T("None of these volcanoes is in the current reports.")}</div>`}</div>`;
     this._body.querySelectorAll(".row canvas").forEach((cv) => {
       const v = list[Number(cv.dataset.i)];
       this._scenes.push({ kind: "icon", cv, v, erupt: eruptStrength(v), ej: this._ejectaFor(v), plume: this._rowPlume(v) });
@@ -2807,7 +2830,7 @@ class MagmariumVolcanoCard extends HTMLElement {
       if (open) this._open.add(k);
       else this._open.delete(k);
       nt.classList.toggle("open", open);
-      btn.textContent = open ? "Show less" : "Show more";
+      btn.textContent = open ? T("Show less") : T("Show more");
     }));
   }
 
@@ -2821,7 +2844,7 @@ class MagmariumVolcanoCard extends HTMLElement {
     const d = new Date(iso);
     if (!iso || Number.isNaN(d.getTime())) return "";
     try {
-      return d.toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", hour12: false, timeZone: this._tz() });
+      return d.toLocaleString(locale(), { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", hour12: false, timeZone: this._tz() });
     } catch (_err) {
       return d.toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", hour12: false });
     }
@@ -2839,7 +2862,7 @@ class MagmariumVolcanoCard extends HTMLElement {
       // the notice can be issued shortly after midnight for an eruption the day before
       if (d.getTime() - issued.getTime() > 3 * 3600 * 1000) d.setUTCDate(d.getUTCDate() - 1);
       try {
-        return `${d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: tz })} ${city} time`;
+        return T("{time} {city} time", { time: d.toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: tz }), city });
       } catch (_err) {
         return m;
       }
@@ -2854,9 +2877,9 @@ class MagmariumVolcanoCard extends HTMLElement {
     return events.slice(0, 2).map((e) => {
       const col = TSUNAMI_COLORS[e.level] || TSUNAMI_COLORS[2];
       const dist = home && Number.isFinite(home[0]) ? distKm(home[0], home[1], e.lat, e.lon) : null;
-      const bits = [e.region, e.mag ? `M${e.mag}` : "", rel(e.time), dist != null ? `${fmtInt(Math.round(dist))} km from home` : ""].filter(Boolean);
+      const bits = [e.region, e.mag ? `M${e.mag}` : "", rel(e.time), dist != null ? T("{km} km from home", { km: fmtInt(Math.round(dist)) }) : ""].filter(Boolean);
       return `<div class="tsu" style="--tc:${col}"><img class="tsi" src="${TSUNAMI_ICON}" alt=""><b>${esc(tsunamiTitle(e))}</b> · ${esc(bits.join(" · "))}`
-        + `<span class="muted">${esc((e.sources || []).join(", "))}${e.url ? ` · <a href="${esc(safeUrl(e.url))}" target="_blank" rel="noopener">bulletin</a>` : ""}</span></div>`;
+        + `<span class="muted">${esc((e.sources || []).join(", "))}${e.url ? ` · <a href="${esc(safeUrl(e.url))}" target="_blank" rel="noopener">${T("bulletin")}</a>` : ""}</span></div>`;
     }).join("");
   }
 
@@ -2868,7 +2891,7 @@ class MagmariumVolcanoCard extends HTMLElement {
     if (!(lines > 0) || (head.length + body.length) <= lines * 55) return `<div class="nt">${html}</div>`;
     const open = this._open && this._open.has(id);
     return `<div class="nt clamp${open ? " open" : ""}" style="--lines:${Math.round(lines)}">${html}</div>`
-      + `<button class="more" data-k="${esc(id)}">${open ? "Show less" : "Show more"}</button>`;
+      + `<button class="more" data-k="${esc(id)}">${open ? T("Show less") : T("Show more")}</button>`;
   }
 
   /** list row in detail mode: eruption, ash cloud, SIGMETs and the latest report */
@@ -2878,17 +2901,17 @@ class MagmariumVolcanoCard extends HTMLElement {
     const n = v.notice && v.notice.kind === "vona" ? v.notice : null;
     const ashText = (a) => {
       const parts = [];
-      if (a.top_m != null) parts.push(`${fmtInt(a.top_m)} m a.s.l.`);
-      if (a.above_summit_m != null) parts.push(`${fmtInt(a.above_summit_m)} m above summit`);
-      return `☁️ Ash cloud${parts.length ? ` ${parts.join(" · ")}` : ""}${a.toward_deg != null ? ` → ${compass(a.toward_deg)}` : ""}`;
+      if (a.top_m != null) parts.push(T("{m} m a.s.l.", { m: fmtInt(a.top_m) }));
+      if (a.above_summit_m != null) parts.push(T("{m} m above summit", { m: fmtInt(a.above_summit_m) }));
+      return `☁️ ${T("Ash cloud")}${parts.length ? ` ${parts.join(" · ")}` : ""}${a.toward_deg != null ? ` → ${compass(a.toward_deg)}` : ""}`;
     };
     if (this._show("eruption")) {
       if (v.eruption) {
         const er = v.eruption;
-        chips.push(`<span class="chip hot">🌋 ${er.source === "vona" ? `Eruption ${esc(rel(er.time))}` : "Eruptive activity"}</span>`);
+        chips.push(`<span class="chip hot">🌋 ${er.source === "vona" ? T("Eruption {time}", { time: esc(rel(er.time)) }) : T("Eruptive activity")}</span>`);
       } else if (n && n.eruption) {
         // the newest notice reported an eruption, but it is older than the live window
-        chips.push(`<span class="chip">🌋 Last eruption ${esc(rel(n.time))}</span>`);
+        chips.push(`<span class="chip">🌋 ${T("Last eruption {time}", { time: esc(rel(n.time)) })}</span>`);
       }
     }
     if (this._show("ash")) {
@@ -2898,17 +2921,17 @@ class MagmariumVolcanoCard extends HTMLElement {
         // the last reported ash cloud, older than the live window
         chips.push(`<span class="chip">${esc(ashText(n.ash))} · ${esc(rel(n.time))}</span>`);
       } else if (n) {
-        chips.push(`<span class="chip">☁️ No ash cloud observed</span>`);
+        chips.push(`<span class="chip">☁️ ${T("No ash cloud observed")}</span>`);
       }
     }
     if (this._show("sigmets") && v.sigmets && v.sigmets.length) {
-      chips.push(`<span class="chip">✈ Ash SIGMET${v.sigmets.length > 1 ? ` ×${v.sigmets.length}` : ""}</span>`);
+      chips.push(`<span class="chip">✈ ${T("Ash SIGMET")}${v.sigmets.length > 1 ? ` ×${v.sigmets.length}` : ""}</span>`);
     }
     if (this._show("thermal") && v.thermal) {
-      chips.push(`<span class="chip hot">🔥 Thermal ${v.thermal.count} hotspot${v.thermal.count > 1 ? "s" : ""} · ${fmtInt(v.thermal.frp_mw)} MW · ${esc(rel(v.thermal.time))}</span>`);
+      chips.push(`<span class="chip hot">🔥 ${T("Thermal")} ${P(v.thermal.count, "{n} hotspot", "{n} hotspots")} · ${fmtInt(v.thermal.frp_mw)} MW · ${esc(rel(v.thermal.time))}</span>`);
     }
     if (this._show("quakes") && v.quakes_7d) {
-      chips.push(`<span class="chip">〰 ${v.quakes_7d} quake${v.quakes_7d > 1 ? "s" : ""} 7 d${v.quake_max != null ? ` · M${v.quake_max}` : ""}</span>`);
+      chips.push(`<span class="chip">〰 ${P(v.quakes_7d, "{n} quake in 7 days", "{n} quakes in 7 days")}${v.quake_max != null ? ` · M${v.quake_max}` : ""}</span>`);
     }
     let text = "";
     if (this._show("notice")) {
@@ -2918,9 +2941,9 @@ class MagmariumVolcanoCard extends HTMLElement {
         // VONA notices are short and the important part: always in full
         text = `<div class="nt"><span class="muted">${esc(head)}</span> ${esc(this._localizeNotice(tidyNotice(nt.text), nt.time))}</div>`;
       } else if (nt && nt.text) {
-        text = this._longText(v.id, nt.kind === "weekly" ? `Weekly report ${nt.period || ""}` : "Latest report", nt.text);
+        text = this._longText(v.id, nt.kind === "weekly" ? T("Weekly report {period}", { period: nt.period || "" }) : T("Latest report"), nt.text);
       } else if (v.weekly && v.weekly.text) {
-        text = this._longText(v.id, `Weekly report ${v.weekly.period || ""}`, v.weekly.text);
+        text = this._longText(v.id, T("Weekly report {period}", { period: v.weekly.period || "" }), v.weekly.text);
       }
     }
     return `<div class="d"><div class="chips">${chips.join("")}</div>${text}</div>`;
@@ -2931,7 +2954,7 @@ class MagmariumVolcanoCard extends HTMLElement {
   _renderOne() {
     const v = this._pick();
     if (!v) {
-      this._body.innerHTML = `<div class="wrap">${this._brand()}<div class="msg">Volcano "${esc(this._config.volcano)}" is not in the current reports. Pick one in the card editor.</div></div>`;
+      this._body.innerHTML = `<div class="wrap">${this._brand()}<div class="msg">${T("Volcano \"{name}\" is not in the current reports. Pick one in the card editor.", { name: esc(this._config.volcano) })}</div></div>`;
       return;
     }
     const home = this._data.home;
@@ -2943,8 +2966,8 @@ class MagmariumVolcanoCard extends HTMLElement {
       parts.push(`<div class="scene${nav}"><canvas width="10" height="10"></canvas><div class="ov">${this._brand()}</div></div>`);
     }
     parts.push(`<div class="wrap">${this._show("scene") ? "" : this._brand()}${this._tsunamiBanner()}`);
-    const badges = [`<span class="badge" style="background:${LEVEL_COLORS[v.level] || LEVEL_COLORS[0]}">${esc((LEVEL_NAMES[v.level] || "Unknown").toUpperCase())}</span>`];
-    if (v.eruption) badges.push(`<span class="badge hot">ERUPTING</span>`);
+    const badges = [`<span class="badge" style="background:${LEVEL_COLORS[v.level] || LEVEL_COLORS[0]}">${esc(T(LEVEL_NAMES[v.level] || "Unknown").toUpperCase())}</span>`];
+    if (v.eruption) badges.push(`<span class="badge hot">${T("Erupting").toUpperCase()}</span>`);
     if (v.color) badges.push(`<span class="badge soft">VONA ${esc(v.color)}</span>`);
     parts.push(`<div class="head${nav}"><h3>${esc(this._config.name || v.local || v.name)}</h3><div class="where">${esc(where)}${v.local && v.local !== v.name ? ` · GVP: ${esc(v.name)}` : ""}</div><div class="badges">${badges.join("")}</div></div>`);
     const offs = officialsOf(v);
@@ -2960,50 +2983,50 @@ class MagmariumVolcanoCard extends HTMLElement {
     const tile = (k, val, sub) => `<div class="tile"><div class="k">${k}</div><div class="v">${val}</div>${sub ? `<div class="s">${sub}</div>` : ""}</div>`;
     if (this._show("eruption") && v.eruption) {
       const er = v.eruption;
-      tiles.push(tile("Eruption", er.source === "vona" ? esc(rel(er.time)) : er.source === "sigmet" ? "Ash SIGMET" : "Ongoing", er.source === "vona" ? "VONA report" : er.source === "sigmet" ? "official ash area" : "weekly report"));
+      tiles.push(tile(T("Eruption"), er.source === "vona" ? esc(rel(er.time)) : er.source === "sigmet" ? T("Ash SIGMET") : T("Ongoing"), er.source === "vona" ? T("VONA report") : er.source === "sigmet" ? T("official ash area") : T("weekly report")));
     }
     if (this._show("ash") && v.ash) {
       const a = v.ash;
-      const val = a.above_summit_m != null ? `${fmtInt(a.above_summit_m)} m` : a.top_m != null ? `${fmtInt(a.top_m)} m` : "reported";
-      const sub = [a.above_summit_m != null ? "above summit" : a.top_m != null ? "a.s.l." : "", a.toward_deg != null ? `drift ${compass(a.toward_deg)}` : ""].filter(Boolean).join(" · ");
-      tiles.push(tile("Ash cloud", val, esc(sub)));
+      const val = a.above_summit_m != null ? `${fmtInt(a.above_summit_m)} m` : a.top_m != null ? `${fmtInt(a.top_m)} m` : T("reported");
+      const sub = [a.above_summit_m != null ? T("above summit") : a.top_m != null ? T("a.s.l.") : "", a.toward_deg != null ? T("drift {dir}", { dir: compass(a.toward_deg) }) : ""].filter(Boolean).join(" · ");
+      tiles.push(tile(T("Ash cloud"), val, esc(sub)));
     }
     if (this._show("wind") && v.wind) {
       const w = v.wind;
-      tiles.push(tile("Wind", `${fmtInt(Math.round(w.speed_kmh))} km/h ${compass(w.toward_deg)}`, `toward · at ${w.alt_km} km`));
+      tiles.push(tile(T("Wind"), `${fmtInt(Math.round(w.speed_kmh))} km/h ${compass(w.toward_deg)}`, T("toward · at {km} km", { km: w.alt_km })));
     }
     if (this._show("thermal") && v.thermal) {
-      tiles.push(tile("Thermal", `${fmtInt(v.thermal.frp_mw)} MW`, `${v.thermal.count} hotspot${v.thermal.count > 1 ? "s" : ""} · ${rel(v.thermal.time)}`));
+      tiles.push(tile(T("Thermal"), `${fmtInt(v.thermal.frp_mw)} MW`, `${P(v.thermal.count, "{n} hotspot", "{n} hotspots")} · ${rel(v.thermal.time)}`));
     }
     if (this._show("quakes") && v.quakes_7d) {
-      tiles.push(tile("Quakes 7 d", `${v.quakes_7d}`, v.quake_max != null ? `strongest M${v.quake_max}` : "within 30 km"));
+      tiles.push(tile(T("Quakes 7 d"), `${v.quakes_7d}`, v.quake_max != null ? T("strongest M{mag}", { mag: v.quake_max }) : T("within 30 km")));
     }
     const meta = [];
     if (v.elev != null) meta.push(`${fmtInt(v.elev)} m`);
-    if (dist != null) tiles.push(tile("From home", `${fmtInt(Math.round(dist))} km`, meta.join(" · ") || ""));
-    else if (meta.length) tiles.push(tile("Summit", meta[0], ""));
+    if (dist != null) tiles.push(tile(T("From home"), `${fmtInt(Math.round(dist))} km`, meta.join(" · ") || ""));
+    else if (meta.length) tiles.push(tile(T("Summit"), meta[0], ""));
     if (tiles.length) parts.push(`<div class="tiles">${tiles.join("")}</div>`);
     if (this._show("sigmets")) {
       for (const sg of v.sigmets || []) {
-        parts.push(`<div class="line"><span class="ic">✈</span><span class="tx">Ash SIGMET ${esc(sg.fir || "")}${sg.top_m != null ? ` · up to ${fmtInt(sg.top_m)} m` : ""}<div class="muted">${sg.to ? `valid until ${esc(utc(sg.to))}` : ""}</div></span></div>`);
+        parts.push(`<div class="line"><span class="ic">✈</span><span class="tx">${T("Ash SIGMET")} ${esc(sg.fir || "")}${sg.top_m != null ? ` · ${T("up to {m} m", { m: fmtInt(sg.top_m) })}` : ""}<div class="muted">${sg.to ? T("valid until {time}", { time: esc(utc(sg.to)) }) : ""}</div></span></div>`);
       }
     }
     if (this._show("camera")) parts.push(this._camHtml(v.id));
     if (this._show("notice")) {
       const n = v.notice;
       if (n) {
-        const head = n.kind === "vona" ? `VONA ${esc(n.color || "")} · ${esc(rel(n.time))}` : `Weekly report ${esc(n.period || "")}`;
+        const head = n.kind === "vona" ? `VONA ${esc(n.color || "")} · ${esc(rel(n.time))}` : T("Weekly report {period}", { period: esc(n.period || "") });
         parts.push(`<div class="notice"><div class="muted">${head}</div>${esc(tidyNotice(n.text))}</div>`);
       } else if (v.weekly) {
-        parts.push(`<div class="notice"><div class="muted">Weekly report ${esc(v.weekly.period || "")}</div>${esc(v.weekly.text || "")}</div>`);
+        parts.push(`<div class="notice"><div class="muted">${T("Weekly report {period}", { period: esc(v.weekly.period || "") })}</div>${esc(v.weekly.text || "")}</div>`);
       }
     }
     if (this._show("links")) {
       const links = [];
       const n = v.notice;
-      if (n && n.url && n.kind === "vona") links.push(`<a href="${esc(safeUrl(n.url))}" target="_blank" rel="noopener">VONA notice</a>`);
-      if (v.report) links.push(`<a href="${esc(safeUrl(v.report))}" target="_blank" rel="noopener">MAGMA report</a>`);
-      for (const o of officialsOf(v)) if (o.url) links.push(`<a href="${esc(safeUrl(o.url))}" target="_blank" rel="noopener">${esc(OFFICIAL_NAMES[o.source] || "Official notice")}</a>`);
+      if (n && n.url && n.kind === "vona") links.push(`<a href="${esc(safeUrl(n.url))}" target="_blank" rel="noopener">${T("VONA notice")}</a>`);
+      if (v.report) links.push(`<a href="${esc(safeUrl(v.report))}" target="_blank" rel="noopener">${T("MAGMA report")}</a>`);
+      for (const o of officialsOf(v)) if (o.url) links.push(`<a href="${esc(safeUrl(o.url))}" target="_blank" rel="noopener">${esc(OFFICIAL_NAMES[o.source] || T("Official notice"))}</a>`);
       links.push(`<a href="${esc(safeUrl(wikiUrl(v.wiki, v.name)))}" target="_blank" rel="noopener">Wikipedia</a>`);
       if (v.number) links.push(`<a href="https://volcano.si.edu/volcano.cfm?vn=${encodeURIComponent(v.number)}" target="_blank" rel="noopener">GVP</a>`);
       parts.push(`<div class="links">${links.join("")}</div>`);
@@ -3199,11 +3222,11 @@ class MagmariumVolcanoCardEditor extends HTMLElement {
     const opts = (this._list || [])
       .slice()
       .sort((a, b) => (a.local || a.name).localeCompare(b.local || b.name))
-      .map((v) => ({ value: v.id, label: `${v.local || v.name}${v.country ? ` (${v.country})` : ""} · ${LEVEL_NAMES[v.level] || "Unknown"}` }));
+      .map((v) => ({ value: v.id, label: `${v.local || v.name}${v.country ? ` (${v.country})` : ""} · ${T(LEVEL_NAMES[v.level] || "Unknown")}` }));
     return [
       {
         name: "volcano",
-        selector: { select: { mode: "dropdown", options: [{ value: "auto", label: "Most active volcano right now" }, { value: "list", label: "List of the most active volcanoes" }, ...opts] } },
+        selector: { select: { mode: "dropdown", options: [{ value: "auto", label: T("Most active volcano right now") }, { value: "list", label: T("List of the most active volcanoes") }, ...opts] } },
       },
       { name: "volcanoes", selector: { select: { multiple: true, mode: "dropdown", options: opts } } },
       {
@@ -3213,20 +3236,20 @@ class MagmariumVolcanoCardEditor extends HTMLElement {
           { name: "name", selector: { text: {} } },
           { name: "title", selector: { text: {} } },
           { name: "count", selector: { number: { min: 1, max: 15, mode: "box" } } },
-          { name: "sort", selector: { select: { mode: "dropdown", options: [{ value: "activity", label: "Most active first" }, { value: "distance", label: "Nearest first" }] } } },
+          { name: "sort", selector: { select: { mode: "dropdown", options: [{ value: "activity", label: T("Most active first") }, { value: "distance", label: T("Nearest first") }] } } },
           { name: "details", selector: { boolean: {} } },
           { name: "text_lines", selector: { number: { min: 0, max: 20, mode: "box" } } },
         ],
       },
       { name: "navigation_path", selector: { text: {} } },
-      { type: "expandable", name: "", title: "What to show", schema: [{ type: "grid", name: "", schema: VC_SHOW.map((name) => ({ name, selector: { boolean: {} } })) }] },
+      { type: "expandable", name: "", title: T("What to show"), schema: [{ type: "grid", name: "", schema: VC_SHOW.map((name) => ({ name, selector: { boolean: {} } })) }] },
     ];
   }
 
   _render() {
     if (!this._form) {
       this._form = document.createElement("ha-form");
-      this._form.computeLabel = (s) => VC_LABELS[s.name] || s.name;
+      this._form.computeLabel = (s) => T(VC_LABELS[s.name] || s.name);
       this._form.addEventListener("value-changed", (ev) => {
         const value = { ...ev.detail.value };
         for (const k of Object.keys(value)) {
@@ -3260,7 +3283,7 @@ if (!customElements.get("magmarium-volcano-card")) {
   window.customCards.push({
     type: "magmarium-volcano-card",
     name: "Magmarium Volcano",
-    description: "Compact card with an animated volcano, or a list of the most active volcanoes, without the globe.",
+    description: T("Compact card with an animated volcano, or a list of the most active volcanoes, without the globe."),
     preview: true,
     documentationURL: "https://github.com/mb26-dev/ha-magmarium",
   });

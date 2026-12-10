@@ -85,7 +85,7 @@
         "state": {
           "unknown": "Unbekannt",
           "normal": "Normal",
-          "advisory": "Erhöht",
+          "advisory": "Hinweis",
           "watch": "Vorwarnung",
           "warning": "Warnung"
         }

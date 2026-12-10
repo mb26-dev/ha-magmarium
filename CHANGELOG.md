@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.3b3 - 2026-12-10
+
+- **The cards speak twelve languages:** the globe, the compact volcano card, the wildfire and the earthquake card follow the language of the Home Assistant user: English, German, Indonesian, Japanese, Spanish, Italian, Icelandic, French, Portuguese, Russian, Greek and Thai. Buttons, filters, regions, the info panel, ash advisories, tiles, card editors and times are translated; official notices stay in the language of the observatory
+- German: the alert level "advisory" is now called "Hinweis" in the sensors as well, like on the globe
+
 ## 0.2.3b2 - 2026-12-10
 
 - **Vanuatu from VMGD:** the Volcanic Alert Levels (0 to 5) of Yasur, Ambrym (Benbow and Marum), Ambae (Manaro Voui), Lopevi, Gaua, Vanua Lava and East Epi, linked to the VMGD volcano pages

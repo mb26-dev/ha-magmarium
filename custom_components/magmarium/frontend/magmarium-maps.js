@@ -9,6 +9,7 @@
  */
 
 import { ecoMode, perf } from "./magmarium-perf.js";
+import { T, P, locale, useLanguage, onLanguage } from "./magmarium-i18n.js";
 
 const R_EARTH = 6371;
 const GIBS = "https://gibs.earthdata.nasa.gov/wmts/epsg3857/best";
@@ -77,10 +78,10 @@ function zoomFor(lat, km, px) {
 
 function ago(ms) {
   const min = Math.max(0, (Date.now() - ms) / 60000);
-  if (min < 1) return "just now";
-  if (min < 60) return `${Math.round(min)} min ago`;
-  if (min < 48 * 60) return `${Math.round(min / 60)} h ago`;
-  return `${Math.round(min / 1440)} d ago`;
+  if (min < 1) return T("just now");
+  if (min < 60) return T("{n} min ago", { n: Math.round(min) });
+  if (min < 48 * 60) return T("{n} h ago", { n: Math.round(min / 60) });
+  return T("{n} days ago", { n: Math.round(min / 1440) });
 }
 
 function isoDay(offset) {
@@ -141,7 +142,7 @@ function fireColor(mw) {
   if (mw >= 8) return [245, 158, 11];
   return [250, 204, 21];
 }
-const fireLabel = (mw) => (mw >= 100 ? "Intense" : mw >= 30 ? "Strong" : mw >= 8 ? "Moderate" : "Small");
+const fireLabel = (mw) => (mw >= 100 ? T("Intense fire") : mw >= 30 ? T("Strong fire") : mw >= 8 ? T("Moderate fire") : T("Small fire"));
 
 /** earthquake colour by magnitude */
 function quakeColor(m) {
@@ -151,11 +152,12 @@ function quakeColor(m) {
   if (m >= 4) return [245, 158, 11];
   return [250, 204, 21];
 }
-const quakeLabel = (m) => (m >= 7 ? "Major" : m >= 6 ? "Strong" : m >= 5 ? "Moderate" : m >= 4 ? "Light" : "Minor");
+const quakeLabel = (m) => T(m >= 7 ? "Major" : m >= 6 ? "Strong" : m >= 5 ? "Moderate" : m >= 4 ? "Light" : "Minor");
 
 
 const TSUNAMI_COLORS = { 4: [239, 68, 68], 3: [249, 115, 22], 2: [250, 204, 21], 1: [96, 165, 250] };
 const TSUNAMI_NAMES = { 4: "Tsunami warning", 3: "Tsunami watch", 2: "Tsunami advisory", 1: "Tsunami information" };
+const TSUNAMI_SHORT = { 4: "Warning", 3: "Watch", 2: "Advisory", 1: "Information" };
 
 /* --------------------------------------------------------------- styles */
 
@@ -274,6 +276,8 @@ export function defineMapCards({ VERSION, loadData, refreshMs }) {
     set hass(hass) {
       const first = !this._hass;
       this._hass = hass;
+      useLanguage(hass, VERSION);
+      if (!this._langOff) this._langOff = onLanguage(() => this._root && this._build());
       if (first) {
         this._build();
         this._load();
@@ -354,7 +358,7 @@ export function defineMapCards({ VERSION, loadData, refreshMs }) {
     }
 
     homeName() {
-      return this._config.home_name || "Home";
+      return this._config.home_name || T("Home");
     }
 
     _prepare() {
@@ -385,13 +389,13 @@ export function defineMapCards({ VERSION, loadData, refreshMs }) {
       this._root.innerHTML = `<style>${STYLE}</style>
         <ha-card style="${vars}">
           <div class="top"><img class="calm" src="${ICONS[this.kind]}" alt=""><div class="t">
-            <h3>${esc(this._config.title || "")}</h3><div class="s"></div><div class="h"></div></div>
+            <h3>${esc(this._config.title ? T(this._config.title) : "")}</h3><div class="s"></div><div class="h"></div></div>
             <div class="big"><b>–</b><span></span></div></div>
           <div class="map">
             <canvas class="base"></canvas><canvas class="fx"></canvas><div class="flash"></div>
             <div class="chips"></div>
-            <div class="ctl"><button class="zin" title="Zoom in">+</button><button class="zout" title="Zoom out">−</button>
-              <button class="lay" title="Relief map / today's satellite image">🛰</button><button class="ctr" title="Back to home">⌂</button></div>
+            <div class="ctl"><button class="zin" title="${T("Zoom in")}">+</button><button class="zout" title="${T("Zoom out")}">−</button>
+              <button class="lay" title="${T("Relief map / today's satellite image")}">🛰</button><button class="ctr" title="${T("Back to home")}">⌂</button></div>
             <div class="stamp"></div>
             <div class="legend">${this.legend()}</div>
           </div>
@@ -421,7 +425,7 @@ export function defineMapCards({ VERSION, loadData, refreshMs }) {
 
     _renderChips() {
       const el = this._root.querySelector(".chips");
-      el.innerHTML = this._views.map((v, i) => `<button data-i="${i}" class="${i === this._viewIdx ? "on" : ""}">${esc(v.name || `View ${i + 1}`)}</button>`).join("");
+      el.innerHTML = this._views.map((v, i) => `<button data-i="${i}" class="${i === this._viewIdx ? "on" : ""}">${esc(v.name ? T(v.name) : T("View {n}", { n: i + 1 }))}</button>`).join("");
       el.querySelectorAll("button").forEach((b) => b.addEventListener("click", (e) => {
         e.stopPropagation();
         this._setView(Number(b.dataset.i));
@@ -626,7 +630,7 @@ export function defineMapCards({ VERSION, loadData, refreshMs }) {
       const layer = LAYERS[name];
       const date = name === "satellite" ? this._satelliteDate(again) : null;
       if (name === "satellite" && !date) {
-        this._stamp("Loading satellite image…");
+        this._stamp(T("Loading satellite image…"));
         return;
       }
       this._paintLayer(g, (z, y, x) => layer.url(z, y, x, date), layer.max, again);
@@ -634,7 +638,7 @@ export function defineMapCards({ VERSION, loadData, refreshMs }) {
       if (name === "satellite" || this._view.zoom > 8.6) this._paintLayer(g, COAST, 11, again, name === "satellite" ? 0.8 : 0.55);
       g.fillStyle = `rgba(4,3,3,${layer.dim})`;
       g.fillRect(0, 0, this._w, this._h);
-      const when = date ? new Date(`${date}T12:00:00Z`).toLocaleDateString(undefined, { day: "numeric", month: "short" }) : "";
+      const when = date ? new Date(`${date}T12:00:00Z`).toLocaleDateString(locale(), { day: "numeric", month: "short" }) : "";
       this._stamp(name === "satellite" ? `VIIRS NOAA-20 · ${when} · NASA GIBS` : "Blue Marble · NASA GIBS");
     }
 
@@ -900,14 +904,14 @@ export function defineMapCards({ VERSION, loadData, refreshMs }) {
         icon: this._root.querySelector(".top img"),
       };
       if (this.usesPayload && this._error && !this._data) {
-        wrap.innerHTML = `<div class="msg">${this._error === "loading" ? "Magmarium is loading its data…" : `Could not load the data (${esc(this._error)}).`}</div>`;
+        wrap.innerHTML = `<div class="msg">${this._error === "loading" ? T("Magmarium is loading its data…") : T("Could not load the data ({error}).", { error: esc(this._error) })}</div>`;
         return;
       }
       if (this.usesPayload && !this._data) return;
       const off = this.disabledText();
       if (off) {
         wrap.innerHTML = `<div class="msg">${off}</div>`;
-        top.sub.textContent = "Not configured";
+        top.sub.textContent = T("Not configured");
         return;
       }
       wrap.innerHTML = this.renderText(top);
@@ -935,13 +939,13 @@ export function defineMapCards({ VERSION, loadData, refreshMs }) {
       const pm = /pm_?2[._]?5/i.test(`${id} ${st.attributes.friendly_name || ""}`);
       const unit = st.attributes.unit_of_measurement || (pm ? "µg/m³" : "");
       let col = "#7dd3c0";
-      let txt = "good";
+      let txt = T("good");
       if (Number.isFinite(v) && /µg|ug/.test(unit)) {
-        if (v > 75) [col, txt] = ["#ef4444", "unhealthy"];
-        else if (v > 37.5) [col, txt] = ["#f97316", "unhealthy for some"];
-        else if (v > 25) [col, txt] = ["#facc15", "moderate"];
+        if (v > 75) [col, txt] = ["#ef4444", T("unhealthy")];
+        else if (v > 37.5) [col, txt] = ["#f97316", T("unhealthy for some")];
+        else if (v > 25) [col, txt] = ["#facc15", T("moderate")];
       }
-      return this.tile(this._config.air_quality_name || "Air quality", `${esc(st.state)} ${esc(unit)}`, Number.isFinite(v) && unit ? txt : "", { color: col });
+      return this.tile(this._config.air_quality_name || T("Air quality"), `${esc(st.state)} ${esc(unit)}`, Number.isFinite(v) && unit ? txt : "", { color: col });
     }
   }
 
@@ -960,7 +964,7 @@ export function defineMapCards({ VERSION, loadData, refreshMs }) {
     }
 
     disabledText() {
-      return this._data && !this._data.fires_enabled ? "Wildfires need a free NASA FIRMS map key and a wildfire radius above 0 in the Magmarium options." : "";
+      return this._data && !this._data.fires_enabled ? T("Wildfires need a free NASA FIRMS map key and a wildfire radius above 0 in the Magmarium options.") : "";
     }
 
     prepare() {
@@ -1013,12 +1017,12 @@ export function defineMapCards({ VERSION, loadData, refreshMs }) {
     }
 
     popupHtml(f) {
-      const near = f.near ? `<br>${Math.round(f.near.d)} km ${compass(bearing(f.near.p.lat, f.near.p.lon, f.lat, f.lon))} of ${esc(f.near.p.name)}` : "";
+      const near = f.near ? `<br>${T("{km} km {dir} of {place}", { km: Math.round(f.near.d), dir: compass(bearing(f.near.p.lat, f.near.p.lon, f.lat, f.lon)), place: esc(f.near.p.name) })}` : "";
       const firms = `${FIRMS_MAP}#d:24hrs;@${f.lon.toFixed(3)},${f.lat.toFixed(3)},11.0z`;
-      return `<b style="color:${hex(fireColor(f.mw))}">${fireLabel(f.mw)} fire · ${f.mw} MW</b>
-        <div>${kmText(f.km)} km ${compass(f.brg)} of ${esc(this.homeName())}${near}</div>
-        <div class="m">${f.count} detection${f.count === 1 ? "" : "s"} · peak pixel ${f.max} MW · seen ${ago(f.ms)}${f.first !== f.ms ? `, burning since ${esc(this.time(f.first))}` : ""}</div>
-        <div class="m"><a href="${firms}" target="_blank" rel="noopener">NASA FIRMS map ↗</a></div>`;
+      return `<b style="color:${hex(fireColor(f.mw))}">${fireLabel(f.mw)} · ${f.mw} MW</b>
+        <div>${T("{km} km {dir} of {place}", { km: kmText(f.km), dir: compass(f.brg), place: esc(this.homeName()) })}${near}</div>
+        <div class="m">${P(f.count, "{n} detection", "{n} detections")} · ${T("peak pixel {mw} MW", { mw: f.max })} · ${T("seen {time}", { time: ago(f.ms) })}${f.first !== f.ms ? `, ${T("burning since {time}", { time: esc(this.time(f.first)) })}` : ""}</div>
+        <div class="m"><a href="${firms}" target="_blank" rel="noopener">${T("NASA FIRMS map")} ↗</a></div>`;
     }
 
     renderText(top) {
@@ -1031,14 +1035,14 @@ export function defineMapCards({ VERSION, loadData, refreshMs }) {
       const col = !near ? "#7dd3c0" : near.km <= 10 ? "#ff3b3b" : near.km <= 30 ? "#ff8866" : near.km <= 100 ? "#ffb74d" : "#ffd700";
       top.big.textContent = String(recent.length);
       top.big.style.color = recent.length ? col : "#7dd3c0";
-      top.bigLabel.textContent = "fires 24 h";
+      top.bigLabel.textContent = T("fires 24 h");
       top.icon.classList.toggle("calm", !recent.length);
       top.sub.style.color = col;
-      top.sub.textContent = near ? `Nearest ${kmText(near.km)} km ${compass(near.brg)}${near.near ? ` · near ${near.near.p.name}` : ""}` : "No fires in the last 24 h";
+      top.sub.textContent = near ? `${T("Nearest {km} km {dir}", { km: kmText(near.km), dir: compass(near.brg) })}${near.near ? ` · ${T("near {place}", { place: near.near.p.name })}` : ""}` : T("No fires in the last 24 h");
       const radius = this._data.fires_meta?.radius_km;
       top.hint.textContent = near
-        ? `${close ? `${close} within 25 km · ` : ""}strongest ${strong.mw} MW ${Math.round(strong.km)} km ${compass(strong.brg)}`
-        : `Satellite watch within ${radius ? `${Math.round(radius)} km` : "your area"} · NASA FIRMS`;
+        ? `${close ? `${T("{n} within 25 km", { n: close })} · ` : ""}${T("strongest {mw} MW {km} km {dir}", { mw: strong.mw, km: Math.round(strong.km), dir: compass(strong.brg) })}`
+        : `${radius ? T("Satellite watch within {km} km", { km: Math.round(radius) }) : T("Satellite watch in your area")} · NASA FIRMS`;
 
       let html = "";
       const tiles = [];
@@ -1046,8 +1050,8 @@ export function defineMapCards({ VERSION, loadData, refreshMs }) {
         const inside = recent.filter((f) => haversine(p.lat, p.lon, f.lat, f.lon) <= p.r);
         const mw = inside.reduce((m, f) => Math.max(m, f.mw), 0);
         const nearest = inside.reduce((m, f) => Math.min(m, haversine(p.lat, p.lon, f.lat, f.lon)), Infinity);
-        tiles.push(this.tile(p.name, inside.length ? `${inside.length} fire${inside.length === 1 ? "" : "s"}` : "Clear",
-          inside.length ? `${Math.round(nearest)} km · ${Math.round(mw)} MW` : `within ${p.r} km`,
+        tiles.push(this.tile(p.name, inside.length ? P(inside.length, "{n} fire", "{n} fires") : T("Clear"),
+          inside.length ? `${Math.round(nearest)} km · ${Math.round(mw)} MW` : T("within {km} km", { km: p.r }),
           { place: p, hot: inside.length > 0, color: inside.length ? hex(fireColor(mw)) : "#7dd3c0" }));
       }
       const aq = this.airQualityTile();
@@ -1062,11 +1066,11 @@ export function defineMapCards({ VERSION, loadData, refreshMs }) {
               <span class="main"><b>${kmText(f.km)} km ${compass(f.brg)}</b>${f.near ? ` · ${esc(f.near.p.name)}` : ""}</span>
               <span class="pw" style="color:${c}">${f.mw} MW</span><span class="tm">${ago(f.ms)}</span></div>`;
           }).join("")}</div>`
-          : `<div class="none">🌿 No wildfire detected in the last 24 hours${radius ? ` within ${Math.round(radius)} km` : ""}.</div>`;
+          : `<div class="none">🌿 ${radius ? T("No wildfire detected in the last 24 hours within {km} km.", { km: Math.round(radius) }) : T("No wildfire detected in the last 24 hours.")}</div>`;
       }
       const sats = (this._data.fires_meta?.satellites || []).map((x) => String(x).replace("VIIRS ", "")).join(", ");
       const upd = this._data.fires_meta?.updated;
-      html += `<div class="foot"><span>VIIRS${sats ? ` ${esc(sats)}` : ""} via <a href="${FIRMS_MAP}" target="_blank" rel="noopener">NASA FIRMS</a></span>${upd ? `<span>checked ${esc(ago(Date.parse(upd)))}</span>` : ""}</div>`;
+      html += `<div class="foot"><span>VIIRS${sats ? ` ${esc(sats)}` : ""} · <a href="${FIRMS_MAP}" target="_blank" rel="noopener">NASA FIRMS</a></span>${upd ? `<span>${T("checked {time}", { time: esc(ago(Date.parse(upd))) })}</span>` : ""}</div>`;
       return html;
     }
   }
@@ -1187,10 +1191,10 @@ export function defineMapCards({ VERSION, loadData, refreshMs }) {
       const near = this.nearPlace(s.lat, s.lon);
       return `<b style="color:${hex(quakeColor(s.mag))}">M${s.mag.toFixed(1)} · ${quakeLabel(s.mag)}</b>
         <div>${esc(s.place || "")}</div>
-        <div>${kmText(s.km)} km ${compass(s.brg)} of ${esc(this.homeName())}${near ? ` · ${Math.round(near.d)} km from ${esc(near.p.name)}` : ""}</div>
-        <div class="m">depth ${s.depth != null ? `${Math.round(s.depth)} km` : "unknown"}${s.volcano ? ` · near the volcano ${esc(s.volcano)}` : ""}</div>
+        <div>${T("{km} km {dir} of {place}", { km: kmText(s.km), dir: compass(s.brg), place: esc(this.homeName()) })}${near ? ` · ${T("{km} km from {place}", { km: Math.round(near.d), place: esc(near.p.name) })}` : ""}</div>
+        <div class="m">${s.depth != null ? T("depth {km} km", { km: Math.round(s.depth) }) : T("depth unknown")}${s.volcano ? ` · ${T("near the volcano {volcano}", { volcano: esc(s.volcano) })}` : ""}</div>
         <div class="m">${esc(this.time(s.ms))} (${ago(s.ms)})</div>
-        ${s.url ? `<div class="m"><a href="${esc(safeUrl(s.url))}" target="_blank" rel="noopener">${/ingv\.it/i.test(s.url) ? "INGV" : "USGS"} event page ↗</a></div>` : ""}`;
+        ${s.url ? `<div class="m"><a href="${esc(safeUrl(s.url))}" target="_blank" rel="noopener">${/ingv\.it/i.test(s.url) ? T("INGV event page") : T("USGS event page")} ↗</a></div>` : ""}`;
     }
 
     renderText(top) {
@@ -1205,33 +1209,33 @@ export function defineMapCards({ VERSION, loadData, refreshMs }) {
       const col = hot ? hex(quakeColor(hot.mag)) : strong ? hex(quakeColor(strong.mag)) : "#7dd3c0";
       top.big.textContent = String(items.length);
       top.big.style.color = items.length ? col : "#7dd3c0";
-      top.bigLabel.textContent = `quakes ${days} d`;
+      top.bigLabel.textContent = T("quakes {n} d", { n: days });
       top.icon.classList.toggle("calm", !day.length);
       top.sub.style.color = col;
       top.sub.textContent = strong
-        ? `Strongest M${strong.mag.toFixed(1)} · ${Math.round(strong.km)} km ${compass(strong.brg)} · ${ago(strong.ms)}`
-        : `No earthquakes within ${r} km`;
+        ? `${T("Strongest M{mag}", { mag: strong.mag.toFixed(1) })} · ${Math.round(strong.km)} km ${compass(strong.brg)} · ${ago(strong.ms)}`
+        : T("No earthquakes within {km} km", { km: r });
       top.hint.textContent = day.length
-        ? `${day.length} in the last 24 h · nearest ${Math.round(Math.min(...day.map((s) => s.km)))} km`
-        : `None in the last 24 h · USGS, within ${r} km`;
+        ? T("{n} in the last 24 h · nearest {km} km", { n: day.length, km: Math.round(Math.min(...day.map((s) => s.km))) })
+        : T("None in the last 24 h · USGS, within {km} km", { km: r });
 
       let html = "";
       for (const e of (this._tsunami || []).slice(0, 2)) {
         const c = hex(TSUNAMI_COLORS[e.level] || TSUNAMI_COLORS[1]);
-        html += `<div class="alert" style="--ac:${c}"><img src="${ICONS.tsunami}" alt=""><div><b>${TSUNAMI_NAMES[e.level] || "Tsunami"}</b> · ${esc(e.region || "")}${e.mag ? ` · M${e.mag}` : ""}<br>
-          <span style="opacity:.7">${Math.round(e.km)} km ${compass(bearing(this.home().lat, this.home().lon, e.lat, e.lon))} · ${esc((e.sources || []).join(", "))}${e.url ? ` · <a style="color:${c}" href="${esc(safeUrl(e.url))}" target="_blank" rel="noopener">bulletin</a>` : ""}</span></div></div>`;
+        html += `<div class="alert" style="--ac:${c}"><img src="${ICONS.tsunami}" alt=""><div><b>${T(TSUNAMI_NAMES[e.level] || "Tsunami")}</b> · ${esc(e.region || "")}${e.mag ? ` · M${e.mag}` : ""}<br>
+          <span style="opacity:.7">${Math.round(e.km)} km ${compass(bearing(this.home().lat, this.home().lon, e.lat, e.lon))} · ${esc((e.sources || []).join(", "))}${e.url ? ` · <a style="color:${c}" href="${esc(safeUrl(e.url))}" target="_blank" rel="noopener">${T("bulletin")}</a>` : ""}</span></div></div>`;
       }
       const tiles = [];
-      tiles.push(this.tile("Last 24 h", String(day.length), day.length ? `strongest M${Math.max(...day.map((s) => s.mag)).toFixed(1)}` : "quiet", { color: day.length ? col : "#7dd3c0", hot: !!hot }));
-      tiles.push(this.tile("Strongest", strong ? `M${strong.mag.toFixed(1)}` : "–", strong ? `${Math.round(strong.km)} km ${compass(strong.brg)}` : `${days} days`, { color: strong ? hex(quakeColor(strong.mag)) : "#7dd3c0" }));
-      tiles.push(this.tile("Nearest", near ? `${Math.round(near.km)} km` : "–", near ? `M${near.mag.toFixed(1)} · ${ago(near.ms)}` : `${days} days`, { color: near ? hex(quakeColor(near.mag)) : "#7dd3c0" }));
+      tiles.push(this.tile(T("Last 24 h"), String(day.length), day.length ? T("strongest M{mag}", { mag: Math.max(...day.map((s) => s.mag)).toFixed(1) }) : T("quiet"), { color: day.length ? col : "#7dd3c0", hot: !!hot }));
+      tiles.push(this.tile(T("Strongest"), strong ? `M${strong.mag.toFixed(1)}` : "–", strong ? `${Math.round(strong.km)} km ${compass(strong.brg)}` : T("{n} days", { n: days }), { color: strong ? hex(quakeColor(strong.mag)) : "#7dd3c0" }));
+      tiles.push(this.tile(T("Nearest"), near ? `${Math.round(near.km)} km` : "–", near ? `M${near.mag.toFixed(1)} · ${ago(near.ms)}` : T("{n} days", { n: days }), { color: near ? hex(quakeColor(near.mag)) : "#7dd3c0" }));
       const ts = (this._tsunami || [])[0];
-      tiles.push(this.tile("Tsunami", ts ? (TSUNAMI_NAMES[ts.level] || "Alert").replace("Tsunami ", "") : "No alerts", ts ? `${Math.round(ts.km)} km away` : "NOAA · BMKG",
+      tiles.push(this.tile(T("Tsunami"), ts ? T(TSUNAMI_SHORT[ts.level] || "Alert") : T("No alerts"), ts ? T("{km} km away", { km: Math.round(ts.km) }) : "NOAA · BMKG",
         { color: ts ? hex(TSUNAMI_COLORS[ts.level]) : "#7dd3c0", hot: !!ts && ts.level >= 2 }));
       for (const p of this._places || []) {
         const inside = items.filter((s) => haversine(p.lat, p.lon, s.lat, s.lon) <= p.r);
         const m = inside.reduce((a, s) => Math.max(a, s.mag), 0);
-        tiles.push(this.tile(p.name, inside.length ? `${inside.length} quake${inside.length === 1 ? "" : "s"}` : "Calm", inside.length ? `strongest M${m.toFixed(1)}` : `within ${p.r} km`,
+        tiles.push(this.tile(p.name, inside.length ? P(inside.length, "{n} quake", "{n} quakes") : T("Calm"), inside.length ? T("strongest M{mag}", { mag: m.toFixed(1) }) : T("within {km} km", { km: p.r }),
           { place: p, hot: inside.length > 0, color: inside.length ? hex(quakeColor(m)) : "#7dd3c0" }));
       }
       html += `<div class="tiles">${tiles.join("")}</div>`;
@@ -1241,19 +1245,19 @@ export function defineMapCards({ VERSION, loadData, refreshMs }) {
           ? `<div class="list">${items.slice(0, n).map((s, i) => {
             const c = hex(quakeColor(s.mag));
             return `<div class="row" data-i="${i}"><span class="mag" style="background:${c}">${s.mag.toFixed(1)}</span>
-              <span class="main"><b>${Math.round(s.km)} km ${compass(s.brg)}</b> <em>· ${esc(String(s.place || "").replace(/^\d+ km [A-Z]+ of /, ""))}${s.depth != null ? ` · ${Math.round(s.depth)} km deep` : ""}</em></span>
+              <span class="main"><b>${Math.round(s.km)} km ${compass(s.brg)}</b> <em>· ${esc(String(s.place || "").replace(/^\d+ km [A-Z]+ of /, ""))}${s.depth != null ? ` · ${T("{km} km deep", { km: Math.round(s.depth) })}` : ""}</em></span>
               <span class="tm">${ago(s.ms)}</span></div>`;
           }).join("")}</div>`
-          : `<div class="none">🌏 No earthquakes within ${r} km in the last ${days} days.</div>`;
+          : `<div class="none">🌏 ${T("No earthquakes within {km} km in the last {n} days.", { km: r, n: days })}</div>`;
       }
-      html += `<div class="foot"><span>Earthquakes: <a href="https://earthquake.usgs.gov/earthquakes/map/" target="_blank" rel="noopener">USGS</a> (M4.5+ for 7 days, M2.5+ for 24 h), <a href="https://terremoti.ingv.it/" target="_blank" rel="noopener">INGV</a> for Italy</span><span>Tsunami: NOAA, BMKG</span></div>`;
+      html += `<div class="foot"><span>${T("Earthquakes")}: <a href="https://earthquake.usgs.gov/earthquakes/map/" target="_blank" rel="noopener">USGS</a> (${T("M4.5+ for 7 days, M2.5+ for 24 h")}), <a href="https://terremoti.ingv.it/" target="_blank" rel="noopener">INGV</a> (${T("Italy")})</span><span>${T("Tsunami")}: NOAA, BMKG</span></div>`;
       return html;
     }
   }
 
   const cards = [
-    ["magmarium-fire-card", MagmariumFireCard, "Magmarium wildfires", "Wildfires around your home on a zoomable map with places, the nearest fires and their power (NASA FIRMS)."],
-    ["magmarium-quake-card", MagmariumQuakeCard, "Magmarium earthquakes", "Earthquakes around your home with magnitude, depth and tsunami bulletins on a zoomable map (USGS, NOAA, BMKG)."],
+    ["magmarium-fire-card", MagmariumFireCard, T("Magmarium wildfires"), T("Wildfires around your home on a zoomable map with places, the nearest fires and their power (NASA FIRMS).")],
+    ["magmarium-quake-card", MagmariumQuakeCard, T("Magmarium earthquakes"), T("Earthquakes around your home with magnitude, depth and tsunami bulletins on a zoomable map (USGS, NOAA, BMKG).")],
   ];
   for (const [tag, cls, name, description] of cards) {
     if (customElements.get(tag)) continue;
