@@ -233,6 +233,22 @@ def _sigmet_volcano(qualifier: str, raw: str) -> str | None:
     return None
 
 
+def _sigmet_poly(coords: Any) -> list[list[float]]:
+    """Ash area outline: a flat list of {lat, lon} points or nested rings (largest ring wins)."""
+    if not isinstance(coords, (list, tuple)):
+        return []
+    if any(isinstance(c, (list, tuple)) for c in coords):
+        return max((_sigmet_poly(c) for c in coords), key=len, default=[])
+    pts: list[list[float]] = []
+    for c in coords:
+        if not isinstance(c, dict):
+            continue
+        lat, lon = _num(c.get("lat")), _num(c.get("lon"))
+        if lat is not None and lon is not None:
+            pts.append([round(lat, 3), round(lon, 3)])
+    return pts
+
+
 def parse_sigmets(text: str, now: datetime) -> list[dict[str, Any]]:
     """Valid volcanic ash SIGMET areas."""
     data = json.loads(text)
@@ -247,11 +263,7 @@ def parse_sigmets(text: str, now: datetime) -> list[dict[str, Any]]:
         valid_to = _num(row.get("validTimeTo"))
         if valid_to is not None and valid_to < ts:
             continue
-        poly = []
-        for c in row.get("coords") or []:
-            lat, lon = _num((c or {}).get("lat")), _num((c or {}).get("lon"))
-            if lat is not None and lon is not None:
-                poly.append([round(lat, 3), round(lon, 3)])
+        poly = _sigmet_poly(row.get("coords"))
         if len(poly) < 3:
             continue
         if str(row.get("seriesId") or "").upper().endswith("F"):

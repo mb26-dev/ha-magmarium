@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 DOMAIN = "magmarium"
-VERSION = "0.2.3b3"
+VERSION = "0.2.3b4"
 
 CONF_SOURCES = "sources"
 CONF_WATCHED = "watched_volcanoes"

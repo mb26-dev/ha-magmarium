@@ -138,3 +138,17 @@ def test_ash_near():
            "wind": {"track": [[-8.108, 112.922], [-8.5, 112.922], [-9.0, 112.922]]}}
     drift = ashnear.ash_threats(-9.0, 113.2, 50, [vol], [])
     assert drift[0]["kind"] == "drift" and drift[0]["eta_hours"] == 2.0
+
+
+def test_sigmet_nested_coords():
+    now = datetime(2026, 12, 11, 14, 0, tzinfo=timezone.utc)
+    ring = [{"lat": -8.1, "lon": 112.9}, {"lat": -8.3, "lon": 112.6}, {"lat": -8.0, "lon": 112.5}, {"lat": -8.1, "lon": 112.9}]
+    small = [{"lat": -8.1, "lon": 112.9}, {"lat": -8.2, "lon": 112.8}, {"lat": -8.1, "lon": 112.7}]
+    row = {"hazard": "VA", "firId": "WAAF", "qualifier": "MT SEMERU", "validTimeTo": now.timestamp() + 3600, "rawSigmet": "WAAF SIGMET VA MT SEMERU"}
+    flat = extra.parse_sigmets(json.dumps([dict(row, coords=ring)]), now)
+    nested = extra.parse_sigmets(json.dumps([dict(row, coords=[ring])]), now)
+    multi = extra.parse_sigmets(json.dumps([dict(row, coords=[small, ring])]), now)
+    assert flat[0]["poly"] == nested[0]["poly"] == multi[0]["poly"]
+    assert len(flat[0]["poly"]) == 4
+    assert extra.parse_sigmets(json.dumps([dict(row, coords=[[1, 2], None])]), now) == []
+    assert extra.parse_sigmets(json.dumps([dict(row, coords=None)]), now) == []

@@ -9,7 +9,7 @@ import { defineMapCards } from "./magmarium-maps.js";
 import { ecoMode, setEco, reportSlow, onEcoChange, storedEco, perf } from "./magmarium-perf.js";
 import { T, P, locale, useLanguage, onLanguage } from "./magmarium-i18n.js";
 
-const VERSION = "0.2.3b3";
+const VERSION = "0.2.3b4";
 const LEVEL_NAMES = { 0: "Unknown", 1: "Normal", 2: "Advisory", 3: "Watch", 4: "Warning" };
 const FILTERS = [
   ["all", "All"],

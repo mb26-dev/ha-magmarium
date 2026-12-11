@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.3b4 - 2026-12-11
+
+- Fix: Magmarium stopped loading data when an ash SIGMET described its area as nested rings instead of a flat list of points. Both forms are read now (the largest ring is used), and the volcano, wildfire and earthquake cards work again
+
 ## 0.2.3b3 - 2026-12-10
 
 - **The cards speak twelve languages:** the globe, the compact volcano card, the wildfire and the earthquake card follow the language of the Home Assistant user: English, German, Indonesian, Japanese, Spanish, Italian, Icelandic, French, Portuguese, Russian, Greek and Thai. Buttons, filters, regions, the info panel, ash advisories, tiles, card editors and times are translated; official notices stay in the language of the observatory
